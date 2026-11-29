@@ -88,7 +88,7 @@ comments). One line names one thing; a second line for the same thing is an erro
 | line | meaning |
 |---|---|
 | `base 0.82` | required, exactly once (this line or the next): the release whose rules and recipes apply (a `package` line names a version; together with `base` it pins the recipe and the sources). The computer must keep the tree of that release (`/system/tree`, or `/system/trees/RELEASE` after an update) |
-| `base RELEASE FOLDER SHA256` | the same for a release whose tree the person brings: `FOLDER` (below the declaration's folder) holds the release tree (`recipes/`, `files/`, `tools/`, as `git archive RELEASE` gives it), `SHA256` is its checksum (`confpkg treesum FOLDER`; only "executable or not" of a mode counts; `__pycache__` folders are left out of the checksum and are not copied). This is how the system is updated (section 9) |
+| `base RELEASE FOLDER SHA256` | the same for a release whose tree the person brings: `FOLDER` (below the declaration's folder) holds the release tree (`recipes/`, `files/`, `tools/`, as `git archive RELEASE recipes files tools` gives it; nothing else of the repository, so that the checksum is the same from every copy of the repository), `SHA256` is its checksum (`confpkg treesum FOLDER`; only "executable or not" of a mode counts; `__pycache__` folders are left out of the checksum and are not copied). This is how the system is updated (section 9) |
 | `include FILE` | another file of the same description (path relative to this file's folder, below it) |
 | `package NAME VERSION` | install the package built from the base's recipe `recipes/NAME.recipe` of that version |
 | `package NAME VERSION RECIPE SHA256` | install the package built from `RECIPE`, a recipe file below the declaration's folder (format: `FORMAT.md`), whose bytes have the SHA-256 `SHA256` (`sha256sum RECIPE`); its sources lie beside the recipe (or beside the declaration) and are checked by their SHA-256. A recipe without that sum, and a line `package NAME VERSION RECIPE` without a sum, are refused by `confos check` and `confos apply`; the message names the line and the sum the file has (since 0.81) |
@@ -257,7 +257,7 @@ The person brings the tree of the new release and the sources it adds:
 
 ```
 # on any computer with the repository of the system: the tree of the new release and its checksum
-git archive 0.81.1 | tar -x -C rel-0.81.1      # an empty folder rel-0.81.1
+git archive 0.81.1 recipes files tools | tar -x -C rel-0.81.1      # an empty folder rel-0.81.1
 python3 rel-0.81.1/tools/confpkg treesum rel-0.81.1
 # onto the computer, beside the declaration (as root; the SSH server has no SFTP, so tar over SSH;
 # --no-same-owner, because root in a session has no right to remove files of another owner later)
@@ -281,7 +281,7 @@ force does not (for 0.81.1 -> 0.81: `tzdata2026c.tar.gz`; for 0.81.2 -> 0.81 als
 and writes its lines:
 
 ```
-git archive 0.81 | tar -x -C rel-0.81; python3 rel-0.81/tools/confpkg treesum rel-0.81
+git archive 0.81 recipes files tools | tar -x -C rel-0.81; python3 rel-0.81/tools/confpkg treesum rel-0.81
 tar -c rel-0.81 tzdata2026c.tar.gz iana-etc-20260805.tar.gz | ssh root@HOST 'tar -x --no-same-owner -C /data/confos'
 #   base 0.81 rel-0.81 <checksum>
 #   package tzdata 2026c      package base-files 0.81      package confos 0.81      package iana-etc 20260805
