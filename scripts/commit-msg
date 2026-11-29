@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# commit-msg hook of the builder's repository: refuses a message that carries a co-author
+# trailer (or a "generated with/by" line naming the tool that wrote it).
+# Install: cp scripts/commit-msg .git/hooks/commit-msg
+bad=$(grep -niE '^[[:space:]]*(co-authored-by|assisted-by|generated-by)[[:space:]]*:|generated (with|by) ' "$1" | grep -v '^[0-9]*:#')
+if [ -n "$bad" ]; then
+    echo "commit-msg: refused, the message carries a co-author trailer:" >&2
+    echo "$bad" >&2
+    exit 1
+fi
+exit 0

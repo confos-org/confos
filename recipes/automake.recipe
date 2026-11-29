@@ -1,0 +1,8 @@
+name: automake
+version: 1.18.1
+source: automake-1.18.1.tar.xz 168aa363278351b89af56684448f525a5bce5079d0b6842bd910fdd3f1646887
+needs: autoconf perl
+build:
+./configure --prefix=/usr
+make
+make DESTDIR=$DEST install

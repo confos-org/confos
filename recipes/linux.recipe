@@ -1,0 +1,23 @@
+name: linux
+version: 7.1.8
+source: linux-7.1.8.tar.xz ff01dcb449279d5b4cfccdb01fee639cf5ff1803f1749a77844dd33915422c49
+source: files/linux adbc635945c2b7f12e9b00b4e65bfd4277650fccfbc67d9f83ac36aa02c62fa0
+needs: bc flex bison elfutils openssl perl
+option: strip=no
+build:
+make mrproper
+make defconfig
+scripts/kconfig/merge_config.sh -m .config $SOURCES/linux/confos.config
+make olddefconfig
+# every requested line must have survived the resolution of dependencies
+grep -v '^#' $SOURCES/linux/confos.config | grep . | while read -r line; do
+  case $line in
+    *=n) grep -qx "# ${line%=n} is not set" .config || ! grep -q "^${line%=n}=" .config ;;
+    *) grep -qx "$line" .config ;;
+  esac || { echo "kernel option not in effect: $line"; exit 1; }
+done
+make KBUILD_BUILD_TIMESTAMP="2026-01-01 00:00:00 UTC" KBUILD_BUILD_USER=confos KBUILD_BUILD_HOST=confos bzImage
+release=$(make -s kernelrelease)
+install -Dm644 arch/x86/boot/bzImage $DEST/boot/vmlinuz-$release
+install -Dm644 .config $DEST/boot/config-$release
+echo $release > $DEST/boot/kernel-release

@@ -1,0 +1,41 @@
+name: glibc
+version: 2.44
+source: glibc-2.44.tar.xz 37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667
+source: glibc-fhs-1.patch 643552db030e2f2d7ffde4f558e0f5f83d3fabf34a2e0e56ebdb49750ac27b0d
+source: glibc-2.44-upstream_fixes-1.patch 500567ff0a22e295bfe3b55e9b397796f71a19f01e1ff7fb29c9189482ee1809
+needs: linux-headers
+build:
+patch -Np1 -i $SOURCES/glibc-fhs-1.patch
+patch -Np1 -i $SOURCES/glibc-2.44-upstream_fixes-1.patch
+mkdir -v build
+cd build
+echo "rootsbindir=/usr/sbin" > configparms
+../configure --prefix=/usr --disable-werror --disable-nscd libc_cv_slibdir=/usr/lib \
+             --enable-stack-protector=strong --enable-kernel=5.10
+make
+sed '/test-installation/s@$(PERL)@echo not running@' -i ../Makefile
+mkdir -p $DEST/etc
+touch $DEST/etc/ld.so.conf
+make DESTDIR=$DEST install
+rm -f $DEST/usr/sbin/nscd
+[ -e $DEST/lib64/ld-linux-x86-64.so.2 ] || { mkdir -p $DEST/lib64; ln -s ../lib/ld-linux-x86-64.so.2 $DEST/lib64/; }
+sed '/RTLDLIST=/s@/usr@@g' -i $DEST/usr/bin/ldd
+mkdir -p $DEST/usr/lib/locale
+I18NPATH=$DEST/usr/share/i18n localedef --prefix=$DEST -i C -f UTF-8 C.UTF-8
+I18NPATH=$DEST/usr/share/i18n localedef --prefix=$DEST -i en_US -f UTF-8 en_US.UTF-8
+cat > $DEST/etc/nsswitch.conf << "NSS"
+passwd: files
+group: files
+shadow: files
+hosts: files dns
+networks: files
+protocols: files
+services: files
+ethers: files
+rpc: files
+NSS
+cat > $DEST/etc/ld.so.conf << "LDSO"
+/usr/local/lib
+LDSO
+rm -f $DEST/etc/ld.so.cache
+rm -rf $DEST/var/db

@@ -1,0 +1,11 @@
+name: tzdata
+version: 2026c
+source: tzdata2026c.tar.gz e4a178a4477f3d0ea77cc31828ff72aa38feff8d61aa13e7e99e142e9d902be4
+needs: glibc
+build:
+ZONEINFO=$DEST/usr/share/zoneinfo
+mkdir -p $ZONEINFO
+for tz in etcetera southamerica northamerica europe africa antarctica asia australasia backward; do
+  zic -L /dev/null -d $ZONEINFO ${tz}
+done
+cp zone.tab zone1970.tab iso3166.tab $ZONEINFO

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="$lang$" xml:lang="$lang$">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ConfOS $version$ – $title$</title>
+<link rel="stylesheet" href="$css$" />
+</head>
+<body>
+${ titlepage.html() }
+$opening$
+$if(toc)$
+<nav id="TOC" role="doc-toc">
+<h2>$toc-title$</h2>
+$table-of-contents$
+</nav>
+$endif$
+$body$
+</body>
+</html>

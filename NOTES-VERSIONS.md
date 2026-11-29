@@ -1,0 +1,2 @@
+- ncurses (until 0.70): LFS 12.4 names snapshot 6.5-20250809, no longer offered as a tarball by its author; release 6.6 from the GNU mirror was used instead. Since 0.80 (LFS 13.1) the book names release 6.6 itself, and its md5 equals our tarball.
+- Since 0.80 every package of LFS 13.1 that the base has is taken at the book's version; the differences between the systemd edition and ConfOS are in BASE.md, section "Release 0.80".

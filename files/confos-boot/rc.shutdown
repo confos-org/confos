@@ -1,0 +1,10 @@
+#!/bin/bash
+# /etc/rc.shutdown: run by process 1 before the computer stops.
+# SPDX-License-Identifier: MIT
+export PATH=/usr/bin:/usr/sbin
+echo "rc.shutdown: stopping"
+[ -f /run/dropbear.pid ] && kill "$(cat /run/dropbear.pid)" 2>/dev/null
+sync
+umount /home /root 2>/dev/null
+mount -o remount,ro /data 2>/dev/null
+sync

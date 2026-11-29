@@ -1,0 +1,18 @@
+name: shadow
+version: 4.20.2
+source: shadow-4.20.2.tar.xz b89f432b75ae55a2d852b446d0365484795fdf533ab97d550e325fa15594a224
+needs: libxcrypt
+build:
+find man -name Makefile.in -exec sed -i 's/getspnam\.3 / /' {} \;
+find man -name Makefile.in -exec sed -i 's/passwd\.5 / /'   {} \;
+sed -e 's:#ENCRYPT_METHOD SHA512:ENCRYPT_METHOD YESCRYPT:' \
+    -e 's:/var/spool/mail:/var/mail:'                      \
+    -e '/PATH=/{s@/sbin:@@;s@/bin:@@}'                     \
+    -i etc/login.defs
+./configure --sysconfdir=/etc --disable-static --with-{b,yes}crypt --without-libbsd \
+            --with-group-name-max-length=32 --disable-nls --without-acl --without-attr \
+            --without-libpam --without-selinux --disable-man --disable-logind
+make
+make exec_prefix=/usr DESTDIR=$DEST install
+mkdir -p $DEST/etc/default
+printf 'GROUP=999\nHOME=/home\nINACTIVE=-1\nEXPIRE=\nSHELL=/bin/bash\nSKEL=/etc/skel\nCREATE_MAIL_SPOOL=no\n' > $DEST/etc/default/useradd

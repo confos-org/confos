@@ -1,0 +1,4 @@
+# pandoc defaults of "Building ConfOS": one page per section on the site, chapters in the PDF
+split-level: 2
+top-level-division: chapter
+chunk-template: "%i.html"

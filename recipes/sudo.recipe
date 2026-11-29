@@ -1,0 +1,11 @@
+name: sudo
+version: 1.9.17p2
+source: sudo-1.9.17p2.tar.gz 4a38a1ab3adb1199257edc2a7c4a2bd714665eb605b04368843b06dada2cfcfb
+needs: zlib
+build:
+./configure --prefix=/usr --libexecdir=/usr/lib --sysconfdir=/etc --without-pam --disable-nls \
+            --with-secure-path --with-env-editor --without-sendmail --disable-log-server \
+            --disable-log-client --with-rundir=/run/sudo --with-vardir=/var/lib/sudo
+make
+make DESTDIR=$DEST INSTALL_OWNER= install
+rm -rf $DEST/run $DEST/var

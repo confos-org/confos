@@ -1,0 +1,13 @@
+name: grub
+version: 2.14
+source: grub-2.14.tar.xz bc8d3c73535b8838d8c8e2654d73edc4e6ae8c8acdb45d5df5dc9a1547446d43
+needs: xz bison flex
+option: strip=no
+build:
+unset CFLAGS CPPFLAGS CXXFLAGS LDFLAGS
+sed 's/--image-base/--nonexist-linker-option/' -i configure
+./configure --prefix=/usr --sysconfdir=/etc --disable-efiemu --disable-werror --disable-nls \
+            --with-platform=efi --target=x86_64
+make
+make DESTDIR=$DEST install
+rm -rf $DEST/etc/bash_completion.d

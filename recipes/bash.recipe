@@ -1,0 +1,11 @@
+name: bash
+version: 5.3
+source: bash-5.3.tar.gz 0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba
+source: files/guards 201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131
+needs: readline ncurses
+build:
+python3 $SOURCES/guards/guard.py bash .
+./configure --prefix=/usr --without-bash-malloc --with-installed-readline --disable-nls
+make
+make DESTDIR=$DEST install
+ln -sv bash $DEST/usr/bin/sh

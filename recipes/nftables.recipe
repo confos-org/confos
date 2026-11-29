@@ -1,0 +1,9 @@
+name: nftables
+version: 1.1.7
+source: nftables-1.1.7.tar.xz a6fbf060d8d4fff001517a2b94f356bb4366bfbf0ba366366f9d27cc38caa58f
+needs: libmnl libnftnl gmp readline
+build:
+./configure --prefix=/usr --sysconfdir=/etc --disable-static --disable-man-doc --with-cli=readline \
+            --without-json --disable-python
+make
+make DESTDIR=$DEST install

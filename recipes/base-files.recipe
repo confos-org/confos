@@ -1,0 +1,19 @@
+name: base-files
+version: 0.81
+source: files/base-files d3b7c06622e078fc9cd2475feb8646ef9b27fd0be88c7d81af7a9aa1db18ac9d
+option: keep-empty-dirs=yes
+build:
+cd $DEST
+mkdir -p etc usr/{bin,sbin,lib,include,share,src} usr/local/{bin,lib,sbin,share,include}
+ln -s usr/bin bin; ln -s usr/sbin sbin; ln -s usr/lib lib
+mkdir -p lib64 boot dev proc sys run tmp home mnt system data srv opt
+mkdir -p var/{cache,lib,log,mail,spool,tmp,opt,local}
+ln -s /run var/run; ln -s /run/lock var/lock
+install -d -m 0700 root
+chmod 1777 tmp var/tmp
+cd -
+# accounts, host name and hosts are rendered from the declaration by confos
+for f in shells profile os-release fstab; do
+  install -m644 etc/$f $DEST/etc/$f
+done
+ln -s /proc/self/mounts $DEST/etc/mtab

@@ -1,0 +1,47 @@
+% SPDX-License-Identifier: MIT
+% The PDF form of a ConfOS text (pandoc template for xelatex).
+\documentclass[11pt,a4paper]{$if(documentclass)$$documentclass$$else$article$endif$}
+\usepackage{fontspec}
+$if(mainfont)$
+\setmainfont{$mainfont$}
+$endif$
+\setmonofont[Scale=0.85]{$if(monofont)$$monofont$$else$DejaVu Sans Mono$endif$}
+\usepackage{polyglossia}
+\setdefaultlanguage{$babel-name$}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{graphicx,longtable,booktabs,array,calc}
+\usepackage{seqsplit}
+\usepackage{fvextra}
+\RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,fontsize=\small,frame=single,framesep=2mm}
+\usepackage{parskip}
+% every table is one box (filters/table-whole.lua): it stays whole on one page
+\newbox\confostable
+\usepackage{xurl}
+\usepackage[hidelinks,unicode]{hyperref}
+\hypersetup{pdftitle={ConfOS $version$ -- $title$},pdfcreator={},pdfproducer={}}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+$if(numbersections)$
+\setcounter{secnumdepth}{2}
+$else$
+\setcounter{secnumdepth}{-\maxdimen}
+$endif$
+\begin{document}
+\begin{titlepage}
+\centering
+\includegraphics[width=4.5cm]{$logo$}\par
+\vspace{1.2cm}
+{\Huge\bfseries ConfOS\par}
+\vspace{0.4cm}
+{\LARGE $title$\par}
+\vspace{1.2cm}
+{\large $version-label$ $version$\par}
+\vspace{0.3cm}
+{\large $date$\par}
+\end{titlepage}
+$opening$
+$if(toc)$
+\tableofcontents
+\clearpage
+$endif$
+$body$
+\end{document}

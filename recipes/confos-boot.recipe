@@ -1,0 +1,20 @@
+name: confos-boot
+version: 0.80
+source: files/confos-boot c8bd2bdd88ac7e0777d1ca20a3c3d45397ad215e86914aa18a7d7857307141ad
+needs: grub python util-linux shadow
+build:
+gcc -O2 -Wall -o confos-init init.c
+gcc -O2 -Wall -static -o initramfs-init initramfs-init.c
+install -Dm755 confos-init $DEST/usr/sbin/confos-init
+ln -s confos-init $DEST/usr/sbin/init
+ln -s confos-init $DEST/usr/sbin/poweroff
+ln -s confos-init $DEST/usr/sbin/reboot
+ln -s confos-init $DEST/usr/sbin/confos-enter
+install -Dm644 rc.boot $DEST/etc/rc.boot
+install -Dm644 rc.shutdown $DEST/etc/rc.shutdown
+install -Dm644 consoles $DEST/etc/consoles
+install -Dm644 network.conf $DEST/etc/network.conf
+mkdir -p $DEST/usr/lib/confos/boot
+python3 mkcpio.py $DEST/usr/lib/confos/boot/initramfs initramfs-init
+grub-mkimage -O x86_64-efi -o $DEST/usr/lib/confos/boot/BOOTX64.EFI -p /EFI/BOOT -c grub-embedded.cfg \
+  part_gpt fat ext2 search search_label configfile linux normal echo test boot

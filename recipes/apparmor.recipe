@@ -1,0 +1,19 @@
+name: apparmor
+version: 4.1.8
+source: apparmor-v4.1.8.tar.gz 00f0434405f72b2a624587a92e56fd5e350af91077603b372706469f7c5e9757
+needs: autoconf automake autoconf-archive libtool bison flex perl python
+build:
+cd libraries/libapparmor
+sh ./autogen.sh
+./configure --prefix=/usr --without-perl --without-python --without-ruby
+make
+make DESTDIR=$DEST install
+rm -f $DEST/usr/lib/libapparmor.a
+cd ../../parser
+make AWK=gawk arch
+install -Dm755 apparmor_parser $DEST/usr/sbin/apparmor_parser
+install -Dm644 parser.conf $DEST/etc/apparmor/parser.conf
+cd ..
+mkdir -p $DEST/etc/apparmor.d/abi
+cp profiles/apparmor.d/abi/* $DEST/etc/apparmor.d/abi/
+chmod 644 $DEST/etc/apparmor.d/abi/*

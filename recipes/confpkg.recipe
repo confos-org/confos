@@ -1,0 +1,11 @@
+name: confpkg
+version: 0.81
+source: tools 68fdccb115595787616e616bfc969480b1862e74f7dc7d931497942519b49aa4
+option: keep-empty-dirs=yes
+needs: python
+build:
+# the tool's own tests: it must refuse bad archives
+python3 test-confpkg ./confpkg
+install -Dm755 confpkg $DEST/usr/bin/confpkg
+install -Dm755 confos-assemble $DEST/usr/bin/confos-assemble
+mkdir -p $DEST/usr/lib/confpkg

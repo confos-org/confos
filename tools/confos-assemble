@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+# confos-assemble - make a clean installation of ConfOS from packages and a declaration.
+# SPDX-License-Identifier: MIT
+#
+# Usage: confos-assemble DECLARATION PACKAGES TREE SOURCES OUTPUT.raw [--work DIR]
+#   DECLARATION  the main file of the declaration; its inputs and included files lie beside it
+#   PACKAGES     folder with the confpkg packages built by the bootstrap (the package store)
+#   TREE         this source tree (recipes/, files/, tools/): recipes of the base
+#   SOURCES      the source archive
+#
+# The root of the first generation is made exactly as `confos apply` makes one (confos build-root):
+# the payloads of the packages the declaration names, and nothing else, plus the settings its
+# lines render. The disk gets three partitions (GPT):
+#   1  EFI system partition (FAT): EFI/BOOT/BOOTX64.EFI (GRUB; finds the label CONFOS-SYSTEM)
+#   2  ext4 CONFOS-SYSTEM: boot.cfg, generations/<identity>/, packages/ (the archives of the
+#      named packages), tree/ or trees/RELEASE (the release in force), sources/ (its sources),
+#      state/applied
+#   3  ext4 CONFOS-DATA: confos/ (the candidate declaration and its inputs), home/, root/
+# Run as root (or root of a user namespace): owners are kept.
+import argparse
+import importlib.machinery
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+SECTOR = 512
+ESP_START, ESP_SIZE = 2048, 262144                     # 128 MiB
+SYS_START, SYS_SIZE = ESP_START + ESP_SIZE, 12582912   # 6 GiB
+DATA_START = SYS_START + SYS_SIZE
+DISK_BYTES = 20 * 1024 ** 3
+EPOCH = 1767225600
+
+
+def run(*cmd, **kw):
+    print("+ " + " ".join(map(str, cmd)), flush=True)
+    return subprocess.run([str(c) for c in cmd], check=True, **kw)
+
+
+def main():
+    os.umask(0o022)   # the disk must not depend on the umask of the caller
+    ap = argparse.ArgumentParser()
+    for a in ("declaration", "packages", "tree", "sources", "output"):
+        ap.add_argument(a)
+    ap.add_argument("--work")
+    a = ap.parse_args()
+    env = dict(os.environ)
+    tree = os.path.abspath(a.tree)
+    sys.dont_write_bytecode = True   # write no byte code into the release tree (checked source folders)
+    confos = importlib.machinery.SourceFileLoader("confos", os.path.join(tree, "files/confos/confos")).load_module()
+    os.environ.clear()
+    os.environ.update(env)          # confos clears the environment when it is loaded
+    out = os.path.abspath(a.output)
+    work = os.path.abspath(a.work or out + ".work")
+    if os.path.exists(work):
+        shutil.rmtree(work)
+    system, efi, data = (os.path.join(work, x) for x in ("system", "efi", "data"))
+    for d in (system, efi, data):
+        os.makedirs(d)
+
+    decl = confos.Declaration(a.declaration, tree=tree)
+    root = confos.build_root(decl, os.path.abspath(a.packages), tree, os.path.abspath(a.sources), work)
+    unowned = [l for l in subprocess.run([sys.executable, os.path.join(tree, "tools/confpkg"), "unowned", str(root)],
+                                         capture_output=True, text=True, check=True).stdout.splitlines()]
+    if unowned:
+        print("\n".join(unowned))
+        sys.exit("files in the root that no passport names")
+    sqfs = os.path.join(work, "root.sqfs")
+    confos.squash(root, sqfs)
+    gen = confos.install_generation(root, sqfs, decl, system)
+    os.makedirs(os.path.join(system, "state"))
+    open(os.path.join(system, "state/applied"), "w").write(decl.identity + "\n")
+    # what the lines bring onto the system partition and nothing else (confos system_record):
+    # the archives of the named packages, the tree of the release in force and its sources
+    record = confos.system_record(decl)
+    os.makedirs(os.path.join(system, "packages"))
+    for n in record["packages"]:
+        shutil.copyfile(os.path.join(a.packages, n), os.path.join(system, "packages", n))
+    if record["tree"] == "tree":
+        for sub in ("recipes", "files", "tools"):
+            confos.confpkg().copy_tree(os.path.join(decl.tree, sub), os.path.join(system, "tree", sub))
+    confos.keep_release(decl, system, (os.path.abspath(a.sources),))   # trees/RELEASE and the sources
+    missing = [n for n in record["sources"] if not os.path.exists(os.path.join(system, "sources", n))]
+    if missing:
+        sys.exit("sources of the release not found: " + " ".join(missing))
+    os.makedirs(os.path.join(efi, "EFI/BOOT"))
+    shutil.copyfile(os.path.join(root, "usr/lib/confos/boot/BOOTX64.EFI"), os.path.join(efi, "EFI/BOOT/BOOTX64.EFI"))
+    # the candidate declaration: the same files, so that `confos apply` finds what is in force
+    cand = os.path.join(data, "confos")
+    os.makedirs(cand, mode=0o700)
+    for name, content in decl.files:
+        p = os.path.join(cand, "declaration.conf" if name == decl.files[0][0] else name)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "wb").write(content)
+    for _, _, r in decl.rows:
+        if r[0] == "base" and len(r) == 4:
+            confos.confpkg().copy_tree(decl.input(r[2]), os.path.join(cand, r[2]))
+            continue
+        src = r[-1] if r[0] == "file" else r[4] if r[0] == "compile" else r[3] if (r[0] == "package" and len(r) == 5) else None
+        if src:
+            dst = os.path.join(cand, src)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(decl.input(src), dst)
+            if r[0] == "package":   # the sources a declared recipe names lie beside it
+                for line in open(decl.input(src)):
+                    if line.startswith("source:"):
+                        f = os.path.join(os.path.dirname(src), line.split()[1])
+                        if os.path.exists(decl.input(f)):
+                            os.makedirs(os.path.dirname(os.path.join(cand, f)), exist_ok=True)
+                            (confos.confpkg().copy_tree if os.path.isdir(decl.input(f)) else shutil.copyfile)(
+                                decl.input(f), os.path.join(cand, f))
+    os.makedirs(os.path.join(data, "home"))
+    os.makedirs(os.path.join(data, "root"), mode=0o700)
+
+    if os.path.exists(out):
+        os.unlink(out)
+    with open(out, "wb") as f:
+        f.truncate(DISK_BYTES)
+    table = (f"label: gpt\n"
+             f"start={ESP_START}, size={ESP_SIZE}, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name=EFI\n"
+             f"start={SYS_START}, size={SYS_SIZE}, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=CONFOS-SYSTEM\n"
+             f"start={DATA_START}, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=CONFOS-DATA\n")
+    run("sfdisk", "--no-reread", "--no-tell-kernel", out, input=table, text=True, stdout=subprocess.DEVNULL)
+    parts = json.loads(run("sfdisk", "--json", out, capture_output=True, text=True).stdout)["partitiontable"]["partitions"]
+    if [p["start"] for p in parts] != [ESP_START, SYS_START, DATA_START] or parts[1]["size"] != SYS_SIZE:
+        sys.exit(f"unexpected partition table: {parts}")
+    esp = os.path.join(work, "esp.img")
+    run("mformat", "-i", esp, "-C", "-T", ESP_SIZE, "-h", 64, "-s", 32, "-v", "CONFOS-EFI", "-N", "c0f05e60", "::")
+    run("mmd", "-i", esp, "::/EFI", "::/EFI/BOOT")
+    run("mcopy", "-i", esp, "-m", os.path.join(efi, "EFI/BOOT/BOOTX64.EFI"), "::/EFI/BOOT/BOOTX64.EFI")
+    run("dd", f"if={esp}", f"of={out}", "bs=512", f"seek={ESP_START}", "conv=notrunc,sparse", "status=none")
+    fenv = dict(os.environ, E2FSPROGS_FAKE_TIME=str(EPOCH))
+    run("mke2fs", "-q", "-F", "-t", "ext4", "-L", "CONFOS-SYSTEM", "-d", system,
+        "-E", f"offset={SYS_START * SECTOR},root_owner=0:0", out, f"{SYS_SIZE // 2}k", env=fenv)
+    run("mke2fs", "-q", "-F", "-t", "ext4", "-L", "CONFOS-DATA", "-d", data,
+        "-E", f"offset={DATA_START * SECTOR},root_owner=0:0", out, f"{parts[2]['size'] // 2}k", env=fenv)
+    shutil.rmtree(work)
+    print(f"BUILT {os.path.basename(out)} identity {gen} packages {len(decl.kind('package'))}")
+
+
+if __name__ == "__main__":
+    main()

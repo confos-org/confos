@@ -1,0 +1,4 @@
+export PATH=/usr/bin:/usr/sbin
+export LANG=C.UTF-8
+umask 022
+if [ "$(id -u)" = 0 ]; then PS1='\h:\w# '; else PS1='\u@\h:\w$ '; fi

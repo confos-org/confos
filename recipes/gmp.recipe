@@ -1,0 +1,9 @@
+name: gmp
+version: 6.3.0
+source: gmp-6.3.0.tar.xz a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
+needs: m4
+build:
+sed -i '/long long t1;/,+1s/()/(...)/' configure
+./configure --prefix=/usr --enable-cxx --disable-static --host=x86_64-pc-linux-gnu
+make
+make DESTDIR=$DEST install

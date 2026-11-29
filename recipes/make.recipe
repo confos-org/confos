@@ -1,0 +1,9 @@
+name: make
+version: 4.4.1
+source: make-4.4.1.tar.gz dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3
+source: files/guards 201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131
+build:
+python3 $SOURCES/guards/guard.py make .
+./configure --prefix=/usr --disable-nls
+make
+make DESTDIR=$DEST install

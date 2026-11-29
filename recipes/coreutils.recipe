@@ -1,0 +1,9 @@
+name: coreutils
+version: 9.11
+source: coreutils-9.11.tar.xz 394024eda0a5955217ceda9cd1201e65dc8fa3aa29c2951135a49521d57c3cc3
+build:
+FORCE_UNSAFE_CONFIGURE=1 ./configure --prefix=/usr --enable-install-program=hostname --disable-nls
+make
+make DESTDIR=$DEST install
+mkdir -p $DEST/usr/sbin
+mv -v $DEST/usr/bin/chroot $DEST/usr/sbin

@@ -1,0 +1,11 @@
+name: m4
+version: 1.4.21
+source: m4-1.4.21.tar.xz f25c6ab51548a73a75558742fb031e0625d6485fe5f9155949d6486a2408ab66
+source: files/guards 201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131
+build:
+python3 $SOURCES/guards/guard.py m4 .
+# the manual page is made from src/m4.c by help2man (not in the base): keep it newer than the edit
+touch doc/m4.1
+./configure --prefix=/usr --disable-nls
+make
+make DESTDIR=$DEST install

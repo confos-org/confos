@@ -1,0 +1,971 @@
+#!/usr/bin/python3 -IS
+# confos - the declaration as the law of the computer.
+# SPDX-License-Identifier: MIT
+#
+#   confos status          print "APPLIED <identity>" for the declaration in force (exit 1 otherwise)
+#   confos apply [FILE]    apply the candidate declaration (default /data/confos/declaration.conf);
+#                          on success the new generation is selected and the computer restarts
+#   confos check [FILE]    parse and validate a declaration without applying it
+#   confos show            print the declaration in force (all its files)
+#   confos services        the recorded services and their processes
+#   confos rules           the packet filter in force (live for the superuser, else as loaded at boot)
+#   confos reboot|poweroff restart or power off the computer (superuser)
+#   confos boot-prepare | supervise | boot-done       (used by /etc/rc.boot; superuser only)
+# confos runs unconfined (the session profile gives it Ux): every command that builds or changes
+# anything needs the superuser, and builds only what a declaration it applies names.
+#
+# Ported from the stand (release 0.55, files confos and assemble.py); see LAW-PORT.md.
+import fcntl
+import hashlib
+import importlib.machinery
+import json
+import os
+import re
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+VERSION = "0.81"
+EPOCH = 1767225600
+os.environ.clear()
+os.environ.update(PATH="/usr/bin:/usr/sbin", LC_ALL="C.UTF-8", HOME="/root")
+
+SYSTEM = Path("/system")
+DATA = Path("/data/confos")
+CANDIDATE = DATA / "declaration.conf"
+RESERVED_NAMES = {"root", "bin", "daemon", "nobody", "sys", "kmem", "tape", "tty", "disk", "lp", "dialout",
+                  "audio", "video", "utmp", "cdrom", "adm", "input", "mail", "kvm", "wheel", "users", "nogroup"}
+BASE_PASSWD = ["root:x:0:0:root:/root:/bin/bash", "bin:x:1:1:bin:/dev/null:/usr/bin/false",
+               "daemon:x:6:6:Daemon User:/dev/null:/usr/bin/false",
+               "nobody:x:65534:65534:Unprivileged User:/dev/null:/usr/bin/false"]
+BASE_GROUPS = {"root": 0, "bin": 1, "sys": 2, "kmem": 3, "tape": 4, "tty": 5, "daemon": 6, "disk": 8, "lp": 9,
+               "dialout": 10, "audio": 11, "video": 12, "utmp": 13, "cdrom": 15, "adm": 16, "input": 24,
+               "mail": 34, "kvm": 61, "wheel": 97, "users": 999, "nogroup": 65534}
+# Files a shell or the SSH server would run from a home folder on their own: made empty and
+# read-only for every account (the stand did the same, assemble.py).
+STARTUP_FILES = (".bashrc", ".profile", ".bash_profile", ".bash_login", ".bash_logout", ".inputrc",
+                 ".ssh/rc", ".pdbrc", ".curlrc")
+
+
+def confpkg():
+    path = shutil.which("confpkg") or str(Path(__file__).with_name("confpkg"))
+    sys.dont_write_bytecode = True   # write no byte code beside the tool (a checked source folder)
+    return importlib.machinery.SourceFileLoader("confpkg", path).load_module()
+
+
+# ------------------------------------------------------------------ the declaration
+ARITY = {"base": (2, 4), "include": (2, 2), "package": (3, 5), "account": (7, 7), "group": (3, 3),
+         "authorized-key": (4, 4), "password": (3, 3), "file": (5, 6), "compile": (5, 99),
+         "setting": (3, 3), "network": (3, 4), "service": (4, 99), "rule": (3, 3), "open": (2, 2)}
+
+
+class Declaration:
+    """All files of one description: the main file and the files it includes."""
+
+    def __init__(self, path, tree=None):
+        self.path = Path(path).resolve()
+        self.default_tree = tree
+        self.dir = self.path.parent
+        self.files = []          # (relative name, bytes)
+        self.rows = []           # (file, line number, fields)
+        self._read(self.path, set())
+        self.validate()
+        h = hashlib.sha256()
+        for name, data in self.files:
+            h.update(name.encode() + b"\0" + hashlib.sha256(data).hexdigest().encode() + b"\n")
+        # one file: the identity is the sha256 of its bytes (as on the stand); several: of the list
+        self.identity = (hashlib.sha256(self.files[0][1]).hexdigest() if len(self.files) == 1
+                         else h.hexdigest())
+
+    def _read(self, path, seen):
+        rel = os.path.relpath(path, self.dir)
+        if rel in seen or rel.startswith(".."):
+            raise ValueError(f"include {rel}: outside the declaration folder or included twice")
+        seen.add(rel)
+        data = path.read_bytes()
+        self.files.append((rel, data))
+        for n, line in enumerate(data.decode("utf-8").splitlines(), 1):
+            row = shlex.split(line, comments=True)
+            if not row:
+                continue
+            lo, hi = ARITY.get(row[0], (0, -1))
+            if not lo <= len(row) <= hi:
+                raise ValueError(f"{rel}:{n}: unknown line kind or wrong number of fields: {line.strip()}")
+            if row[0] == "include":
+                self._read(self.input(row[1]), seen)
+            else:
+                self.rows.append((rel, n, row))
+
+    def input(self, rel):
+        p = Path(rel)
+        if p.is_absolute() or ".." in p.parts:
+            raise ValueError(f"inputs must be relative paths below the declaration folder: {rel}")
+        return self.dir / p
+
+    def release_tree(self):
+        """The source tree (recipes/, files/, tools/) of the release the base line names: a folder
+        beside the declaration pinned by its SHA-256 (an update brings it), or a tree this computer
+        keeps (/system/trees/RELEASE, /system/tree; for confos-assemble the tree it is given)."""
+        b = self.kind("base")[0]
+        if len(b) == 4:
+            p = self.input(b[2])
+            if not p.is_dir():
+                raise ValueError(f"base {b[1]}: no folder {b[2]} beside the declaration")
+            got = confpkg().tree_sha256(str(p))
+            if got != b[3]:
+                raise ValueError(f"base {b[1]}: folder {b[2]} has sha256 {got}, the line names {b[3]}")
+            if release_of(p) != b[1]:
+                raise ValueError(f"base {b[1]}: folder {b[2]} holds release {release_of(p)}")
+            return p
+        cands = [SYSTEM / "trees" / b[1], Path(self.default_tree) if self.default_tree else SYSTEM / "tree"]
+        for p in cands:
+            if release_of(p) == b[1]:
+                return p
+        raise ValueError(f"exactly one line 'base {VERSION}' is required: release {b[1]} has no tree on this "
+                         f"computer (an update names it: 'base {b[1]} FOLDER SHA256')")
+
+    def take_tree(self, dest):
+        """For `confos apply`: a release folder brought beside the declaration (a place a session
+        may write) is copied into DEST (a place no session may write), and the checksum and the
+        release are checked on the copy, which is then the tree that is used. The decision and
+        the use are about the same bytes (lead notice 6)."""
+        b = self.kind("base")[0]
+        if len(b) != 4:
+            return
+        dest = Path(dest)
+        shutil.rmtree(dest, ignore_errors=True)
+        confpkg().copy_tree(str(self.input(b[2])), str(dest))
+        got = confpkg().tree_sha256(str(dest))
+        if got != b[3]:
+            raise ValueError(f"base {b[1]}: folder {b[2]} has sha256 {got}, the line names {b[3]}")
+        if release_of(dest) != b[1]:
+            raise ValueError(f"base {b[1]}: folder {b[2]} holds release {release_of(dest)}")
+        self.tree = dest
+
+    def kind(self, k):
+        return [r for _, _, r in self.rows if r[0] == k]
+
+    def validate(self):
+        seen = set()
+        for rel, n, r in self.rows:
+            ident = (r[0],) if r[0] == "base" else (r[0], r[1]) if r[0] != "setting" else ("setting", r[1])
+            if r[0] in ("file", "compile"):
+                ident = ("file", r[1])
+            if ident in seen:
+                raise ValueError(f"{rel}:{n}: duplicate line for {' '.join(ident)}")
+            seen.add(ident)
+        bases = self.kind("base")
+        if len(bases) != 1 or len(bases[0]) == 3:
+            raise ValueError(f"exactly one line 'base {VERSION}' (or 'base RELEASE FOLDER SHA256') is required")
+        if not re.fullmatch(r"[0-9][0-9A-Za-z.+_~]*", bases[0][1]) or \
+                (len(bases[0]) == 4 and not re.fullmatch(r"[0-9a-f]{64}", bases[0][3])):
+            raise ValueError(f"invalid base line: {' '.join(bases[0])}")
+        self.tree = self.release_tree()
+        for rel, n, r in self.rows:
+            if r[0] != "package":
+                continue
+            if not re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", r[1]) or not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+_~-]*", r[2]):
+                raise ValueError(f"invalid package name or version: {r[1]} {r[2]}")
+            if len(r) > 3:
+                # a recipe beside the declaration is pinned by the SHA-256 of its bytes (lead notice 13)
+                recipe_sum(self, r, f"{rel}:{n}")
+        self.hostname()
+        self.accounts()
+        for r in self.kind("open"):
+            p = Path(r[1])
+            if not p.is_absolute() or ".." in p.parts or len(p.parts) < 2 or r[1] != os.path.normpath(r[1]):
+                raise ValueError(f"open needs an absolute normalized folder path: {r[1]}")
+            if not (r[1] == "/" or r[1].startswith(("/home/", "/root", "/data/", "/tmp/", "/var/tmp/", "/srv/", "/opt/"))):
+                pass  # any folder may be opened by its line; only writable places are noexec at all
+
+    def hostname(self):
+        values = [r[2] for r in self.kind("setting") if r[1] in ("hostname", "sysctl:kernel.hostname")]
+        for v in values:
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,63}", v):
+                raise ValueError("hostname: 1..64 letters, digits, dots, hyphens")
+        if len(set(values)) > 1:
+            raise ValueError("hostname and sysctl:kernel.hostname conflict")
+        return values[0] if values else "confos"
+
+    def accounts(self):
+        """passwd lines and group table, with UID "auto" assigned from 1000 in the order of the lines."""
+        groups = {n: (g, []) for n, g in BASE_GROUPS.items()}
+        for r in self.kind("group"):
+            _, name, gid = r
+            if not re.fullmatch(r"[a-z_][a-z0-9_-]*", name) or name in groups:
+                raise ValueError(f"invalid, duplicate or reserved group name: {name}")
+            if not gid.isdigit() or not 1 <= int(gid) <= 4294967294 or int(gid) in {g for g, _ in groups.values()}:
+                raise ValueError(f"group GID must be an unused integer: {gid}")
+            groups[name] = (int(gid), [])
+        passwd, used, auto = list(BASE_PASSWD), {0, 1, 6, 65534}, 1000
+        names = set(RESERVED_NAMES)
+        for r in self.kind("account"):
+            _, name, uid, gid, supp, shell, home = r
+            if not re.fullmatch(r"[a-z_][a-z0-9_-]*", name) or name in names:
+                raise ValueError(f"invalid, duplicate or reserved account name: {name}")
+            if uid == "auto":
+                while auto in used:
+                    auto += 1
+                uid = str(auto)
+            if gid == "auto":
+                gid = uid
+            if not uid.isdigit() or not gid.isdigit() or int(uid) in used or int(uid) > 4294967294:
+                raise ValueError(f"account {name}: UID must be an unused integer or auto")
+            if not shell.startswith("/") or ".." in Path(shell).parts or any(c in shell + home for c in ":\n"):
+                raise ValueError(f"account {name}: shell must be an absolute path")
+            if Path(home).parent != Path("/home"):
+                raise ValueError(f"account {name}: home must be an immediate child of /home")
+            used.add(int(uid))
+            names.add(name)
+            passwd.append(f"{name}:x:{uid}:{gid}:{name}:{home}:{shell}")
+            if name not in groups:
+                groups[name] = (int(gid), [])
+            for g in supp.split(","):
+                if g != "-":
+                    if g not in groups:
+                        raise ValueError(f"account {name}: unknown group {g}")
+                    groups[g][1].append(name)
+        return passwd, groups
+
+
+# ------------------------------------------------------------------ building a root
+def release_of(tree):
+    """The release a source tree belongs to: the version of its confos."""
+    try:
+        m = re.search(r'^VERSION = "([^"]+)"$', (Path(tree) / "files/confos/confos").read_text(), re.M)
+    except OSError:
+        return None
+    return m.group(1) if m else None
+
+
+def tree_place(decl):
+    """Where the system partition keeps the tree of the release in force: trees/RELEASE for a
+    release that was brought by a folder or is kept there already, tree/ otherwise."""
+    b = decl.kind("base")[0]
+    if len(b) == 4 or Path(decl.tree).parent == SYSTEM / "trees":
+        return f"trees/{b[1]}"
+    return "tree"
+
+
+def release_source_sums(tree):
+    """The source files the recipes of a release tree name (plain names: the source archive),
+    with the SHA-256 each recipe names for it."""
+    sums = {}
+    for recipe in sorted((Path(tree) / "recipes").glob("*.recipe")):
+        for line in recipe.read_text().splitlines():
+            if line == "build:":
+                break
+            f = line.split()
+            if line.startswith("source:") and len(f) == 3:
+                name = f[1]
+                if "/" not in name and not (Path(tree) / name).exists():   # not a folder of the tree
+                    sums[name] = f[2]
+    return sums
+
+
+def release_sources(tree):
+    return sorted(release_source_sums(tree))
+
+
+def system_record(decl):
+    """Everything the lines of a declaration bring onto the system partition, and nothing else:
+    the generation (identity), the package archives its package lines name, the tree of the
+    release its base line names and the sources of that release. Written into the image as
+    /etc/confos/system.json; at the end of every start `confos boot-done` removes the rest."""
+    return {"generation": decl.identity,
+            "packages": sorted(f"{r[1]}-{r[2]}.confpkg" for r in decl.kind("package")),
+            "tree": tree_place(decl),
+            "sources": release_sources(decl.tree)}
+
+
+def keep_release(decl, system, sources_from=()):
+    """After a generation is installed: keep the tree of the release in force where
+    system_record says (a release brought by a folder: /system/trees/RELEASE) and the sources of
+    that release in /system/sources, so that the computer can build every package of the release
+    in force again without the folder."""
+    b = decl.kind("base")[0]
+    system = Path(system)
+    dst = system / tree_place(decl)
+    if Path(decl.tree).resolve() != dst.resolve() and \
+            (not dst.is_dir() or len(b) == 4 and confpkg().tree_sha256(str(dst)) != b[3]):
+        tmp = dst.with_name(f".{dst.name}.new")
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.rmtree(dst, ignore_errors=True)
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        confpkg().copy_tree(decl.tree, tmp)   # what the checksum covered, without cache folders
+        if len(b) == 4 and confpkg().tree_sha256(str(tmp)) != b[3]:   # check the copy that stays
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise ValueError(f"base {b[1]}: the kept copy of the release tree differs from the line")
+        os.replace(tmp, dst)
+    (system / "sources").mkdir(exist_ok=True)
+    for name, want in sorted(release_source_sums(decl.tree).items()):
+        if (system / "sources" / name).exists():
+            continue
+        for d in (decl.dir, decl.tree, *sources_from):
+            if (Path(d) / name).is_file():
+                new = system / "sources" / f".{name}.new"
+                shutil.copyfile(Path(d) / name, new)
+                if confpkg().sha256_file(str(new)) != want:   # check the copy that stays
+                    new.unlink()
+                    raise ValueError(f"source {name}: the copy differs from the checksum its recipe names")
+                os.replace(new, system / "sources" / name)
+                break
+
+
+def prune(system, record, log=print):
+    """Remove from the system partition everything the record of the declaration in force does
+    not name: earlier generations, archives of packages no line names, trees and sources of
+    other releases, leftovers of an interrupted application, lost+found. Returns the count."""
+    system = Path(system)
+    keep = {"boot.cfg": None, "state": {"applied"}, "generations": {record["generation"]},
+            "packages": set(record["packages"]), "sources": set(record["sources"])}
+    if record["tree"] == "tree":
+        keep["tree"] = None
+    else:
+        keep["trees"] = {record["tree"].split("/", 1)[1]}
+    removed = 0
+
+    def drop(p):
+        nonlocal removed
+        log(f"removing /system/{p.relative_to(system)} (no line of the declaration in force brings it)")
+        if p.is_dir() and not p.is_symlink():
+            shutil.rmtree(p)
+        else:
+            p.unlink()
+        removed += 1
+    for top in sorted(system.iterdir()):
+        if top.name not in keep:
+            drop(top)
+        elif keep[top.name] is not None:
+            if not top.is_dir() or top.is_symlink():
+                drop(top)
+                continue
+            for entry in sorted(top.iterdir()):
+                if entry.name not in keep[top.name]:
+                    drop(entry)
+    return removed
+
+
+def put(root, path, text, mode=0o644, owner=(0, 0)):
+    p = root / path.lstrip("/")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if p.is_symlink() or p.exists():
+        p.unlink()
+    p.write_bytes(text if isinstance(text, bytes) else text.encode())
+    p.chmod(mode)
+    os.lchown(p, *owner)
+
+
+def recipe_sum(decl, line, where, data=None):
+    """A line 'package NAME VERSION RECIPE SHA256': the recipe beside the declaration must have the
+    SHA-256 the line names; a line 'package NAME VERSION RECIPE' without a sum is refused.
+    DATA: bytes already read (the bytes that are then built); otherwise the file is read."""
+    text = " ".join(line)
+    if data is None:
+        path = decl.input(line[3])
+        if not path.is_file():
+            raise ValueError(f"{where}: {text}: no recipe {line[3]} beside the declaration")
+        data = path.read_bytes()
+    got = hashlib.sha256(data).hexdigest()
+    if len(line) == 4:
+        raise ValueError(f"{where}: {text}: a recipe beside the declaration needs its SHA-256 on the line "
+                         f"('package NAME VERSION RECIPE SHA256'); the file {line[3]} has sha256 {got}")
+    if not re.fullmatch(r"[0-9a-f]{64}", line[4]):
+        raise ValueError(f"{where}: {text}: invalid sha256 {line[4]}; the file {line[3]} has sha256 {got}")
+    if got != line[4]:
+        raise ValueError(f"{where}: {text}: the recipe {line[3]} has sha256 {got}, the line names {line[4]}")
+    return got
+
+
+def recipe_for(name, version, decl, tree, line):
+    """The recipe a package line names: a file beside the declaration (checked against the sum on
+    its line), or one of the base. Returns its path and its bytes, read once."""
+    if len(line) > 3:
+        path = decl.input(line[3])
+    else:
+        path = Path(tree) / "recipes" / f"{name}.recipe"
+    if not path.is_file():
+        raise ValueError(f"package {name} {version}: no recipe {path}")
+    data = path.read_bytes()
+    if len(line) > 3:
+        recipe_sum(decl, line, f"package {name} {version}", data)
+    text = data.decode("utf-8")
+    if f"\nname: {name}\n" not in "\n" + text or f"\nversion: {version}\n" not in "\n" + text:
+        raise ValueError(f"package {name} {version}: recipe {path} names another package or version")
+    return path, data
+
+
+def resolve_packages(decl, store, tree, sources, work, log):
+    """Every package line becomes a package file of the store, built from its recipe if missing."""
+    cp = confpkg()
+    out = []
+    for r in decl.kind("package"):
+        name, version = r[1], r[2]
+        origin, data = recipe_for(name, version, decl, tree, r)
+        want = hashlib.sha256(data).hexdigest()
+        # the bytes that were checked are the bytes that are built: a copy in the work folder
+        # (no session may write there), under the recipe's own file name (lead notice 6)
+        recipe = Path(work) / "recipes" / name / origin.name
+        recipe.parent.mkdir(parents=True, exist_ok=True)
+        recipe.write_bytes(data)
+        pkg = Path(store) / f"{name}-{version}.confpkg"
+        if pkg.is_file():
+            _, text = cp.open_package(str(pkg))
+            if f"\nrecipe {recipe.name} sha256 {want}\n" in text:
+                out.append(pkg)
+                continue
+        log(f"building {name} {version} from {recipe}")
+        srcdirs = f"{origin.parent}:{decl.dir}:{sources}:{tree}"
+        wdir = Path(work) / "build"
+        wdir.mkdir(parents=True, exist_ok=True)
+        # The build runs where code may run: a private exec bind of the work folder.
+        # private propagation where / is a mount point (the running system); in a chroot of the
+        # bootstrap / is not one, and the namespace of the chroot is private already
+        cmd = ("{ ! mountpoint -q / || mount --make-rprivate /; } && "
+               f"mount --bind {shlex.quote(str(wdir))} {shlex.quote(str(wdir))} && "
+               f"mount -o remount,bind,exec,nosuid,nodev {shlex.quote(str(wdir))} && "
+               f"exec python3 -I {shlex.quote(cp.__file__)} build {shlex.quote(str(recipe))} "
+               f"--sources {shlex.quote(srcdirs)} --out {shlex.quote(str(store))} --work {shlex.quote(str(wdir))}")
+        res = subprocess.run(["unshare", "--mount", "--propagation", "unchanged", "sh", "-c", cmd],
+                             capture_output=True, text=True)
+        if res.returncode != 0:
+            raise RuntimeError(f"package {name} {version}: build failed\n{res.stderr[-2000:]}")
+        _, text = cp.open_package(str(pkg))
+        if f"\nrecipe {recipe.name} sha256 {want}\n" not in text:
+            raise RuntimeError(f"package {name} {version}: the package built is not of the recipe checked")
+        out.append(pkg)
+    return out
+
+
+def render(decl, root):
+    """Every setting of the declaration, written into the root. Returns the rendered paths."""
+    passwd, groups = decl.accounts()
+    accounts = {line.split(":")[0]: line.split(":") for line in passwd}
+    put(root, "/etc/passwd", "\n".join(passwd) + "\n")
+    put(root, "/etc/group", "\n".join(f"{n}:x:{g}:{','.join(m)}" for n, (g, m) in
+                                      sorted(groups.items(), key=lambda x: x[1][0])) + "\n")
+    hashes = {r[1]: r[2] for r in decl.kind("password")}
+    for user, h in hashes.items():
+        if user not in accounts or not re.fullmatch(r"[!*]|\$[A-Za-z0-9./$]+", h):
+            raise ValueError(f"password for {user}: unknown account or not a crypt hash")
+    put(root, "/etc/shadow", "".join(f"{n}:{hashes.get(n, '*')}:20454:0:99999:7:::\n" for n in accounts), 0o600)
+    hostname = decl.hostname()
+    put(root, "/etc/hostname", hostname + "\n")
+    put(root, "/etc/hosts", f"127.0.0.1  localhost {hostname}\n::1        localhost\n")
+    sysctls, settings = {}, {}
+    for r in decl.kind("setting"):
+        _, name, value = r
+        if name == "hostname":
+            continue
+        if name == "timezone":
+            if ".." in value or not (root / "usr/share/zoneinfo" / value).is_file():
+                raise ValueError(f"timezone {value}: not a zone of the tzdata package")
+            (root / "etc/localtime").unlink(missing_ok=True)
+            os.symlink("../usr/share/zoneinfo/" + value, root / "etc/localtime")
+            put(root, "/etc/timezone", value + "\n")
+        elif name == "locale":
+            if value not in ("C.UTF-8", "en_US.UTF-8", "POSIX", "C"):
+                raise ValueError(f"locale {value}: not compiled into the base")
+            settings["LANG"] = value
+        elif name.startswith("sysctl:") and re.fullmatch(r"[A-Za-z0-9_.]+", name[7:]) and "\n" not in value:
+            sysctls[name[7:]] = value
+        else:
+            raise ValueError(f"unsupported setting {name}")
+    if "timezone" not in {r[1] for r in decl.kind("setting")}:
+        os.symlink("../usr/share/zoneinfo/Etc/UTC", root / "etc/localtime") if not (root / "etc/localtime").exists() else None
+        put(root, "/etc/timezone", "Etc/UTC\n")
+    put(root, "/etc/locale.conf", f"LANG={settings.get('LANG', 'C.UTF-8')}\n")
+    put(root, "/etc/confos/sysctls.json", json.dumps(sysctls, sort_keys=True) + "\n")
+    nets = [r[1:] for r in decl.kind("network")]
+    for n in nets:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", n[0]) or not re.fullmatch(r"[0-9a-fA-F.:]+/[0-9]+", n[1]):
+            raise ValueError(f"network {' '.join(n)}: needs INTERFACE ADDRESS/PREFIX [GATEWAY]")
+    put(root, "/etc/network.conf", "".join(" ".join(n) + "\n" for n in nets))
+    # keys: the SSH server reads them only from /etc/dropbear/authorized_keys/<account>
+    keys = {}
+    for r in decl.kind("authorized-key"):
+        _, user, kind, key = r
+        if user not in accounts:
+            raise ValueError(f"authorized-key for undeclared account {user}")
+        keys.setdefault(user, []).append(f"{kind} {key}\n")
+    for user, lines in keys.items():
+        put(root, f"/etc/dropbear/authorized_keys/{user}", "".join(lines), 0o644)
+    services = {}
+    for r in decl.kind("service"):
+        _, name, state, *argv = r
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or state not in ("enabled", "disabled") or not argv[0].startswith("/"):
+            raise ValueError(f"service {name}: needs NAME enabled|disabled /ABSOLUTE/EXE [ARG...]")
+        services[name] = {"state": state, "argv": argv}
+    put(root, "/etc/confos/services.json", json.dumps(services, sort_keys=True) + "\n")
+    rules = {}
+    for r in decl.kind("rule"):
+        _, name, value = r
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or not value.startswith("add rule inet confos input "):
+            raise ValueError("a rule adds one named rule to inet confos input")
+        if any(c in value for c in "\n;{}") or "include" in shlex.split(value):
+            raise ValueError("rule text must be one statement without includes")
+        rules[name] = value
+    put(root, "/etc/confos/rules.nft", "flush ruleset\nadd table inet confos\n"
+        "add chain inet confos input { type filter hook input priority 0; policy accept; }\n"
+        + "".join(v + "\n" for _, v in sorted(rules.items())))
+    opened = sorted({r[1] for r in decl.kind("open")})
+    put(root, "/etc/confos/open.json", json.dumps(opened) + "\n")
+    managed = set()
+    for r in decl.kind("file"):
+        path, mode, checksum, source = r[1], r[2], r[-2], r[-1]
+        owner = tuple(map(int, r[3].split(":"))) if len(r) == 6 else (0, 0)
+        if len(r) == 6 and not re.fullmatch(r"[0-9]+:[0-9]+", r[3]):
+            raise ValueError(f"file {path}: owner needs UID:GID")
+        if not path.startswith("/") or ".." in Path(path).parts:
+            raise ValueError(f"file {path}: invalid path")
+        sudo = path.startswith("/etc/sudoers.d/")
+        if not path.startswith(("/home/", "/usr/local/", "/etc/confos/user/")) and not sudo:
+            raise ValueError("file targets must be in /home, /usr/local, /etc/confos/user or /etc/sudoers.d")
+        if sudo and (not re.fullmatch(r"/etc/sudoers\.d/[A-Za-z0-9_-]+", path) or int(mode, 8) != 0o440 or owner != (0, 0)):
+            raise ValueError("a sudo rule needs a plain name, mode 0440 and owner 0:0")
+        if path.startswith("/home/") and len(Path(path).parts) < 4:
+            raise ValueError("a home file must be below an account home")
+        data = decl.input(source).read_bytes()
+        if hashlib.sha256(data).hexdigest() != checksum:
+            raise ValueError(f"file {path}: checksum mismatch")
+        if sudo and re.search(rb"(?m)^\s*[@#]include", data):
+            raise ValueError("a sudo rule may not include other files")
+        put(root, path, data, int(mode, 8), owner)
+        managed.add(path)
+    for r in decl.kind("compile"):
+        path, mode, checksum, source, flags = r[1], r[2], r[3], r[4], r[5:]
+        if not path.startswith(("/usr/local/", "/home/")) or ".." in Path(path).parts:
+            raise ValueError(f"compile {path}: target must be in /usr/local or /home")
+        if not all(re.fullmatch(r"-O[0-3s]?|-std=(c|gnu)(89|99|11|17|23)|-W(all|extra|error)|-pedantic", f) for f in flags):
+            raise ValueError(f"compile {path}: unsupported flag")
+        data = decl.input(source).read_bytes()
+        if hashlib.sha256(data).hexdigest() != checksum:
+            raise ValueError(f"compile {path}: checksum mismatch")
+        dest = root / path.lstrip("/")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        res = subprocess.run(["gcc", *flags, "-x", "c", "-", "-o", str(dest)], input=data, capture_output=True)
+        if res.returncode != 0:
+            raise ValueError(f"compile {path}: {res.stderr.decode()[-500:]}")
+        dest.chmod(int(mode, 8))
+        managed.add(path)
+    for user, f in accounts.items():
+        home = f[5]
+        if not home.startswith("/home/"):
+            continue
+        uid, gid = int(f[2]), int(f[3])
+        for rel in STARTUP_FILES:
+            if f"{home}/{rel}" not in managed:
+                put(root, f"{home}/{rel}", "")
+                managed.add(f"{home}/{rel}")
+    put(root, "/etc/confos/home-files.json", json.dumps(sorted(managed)) + "\n")
+
+
+def session_policy(root, opened):
+    """The AppArmor profile of every session and service (port of the stand's execution_policy)."""
+    policy = """abi <abi/4.0>,
+profile confos-session flags=(attach_disconnected,mediate_deleted) {
+  capability chown,
+  capability fowner,
+  capability fsetid,
+  capability setgid,
+  capability setuid,
+  capability setpcap,
+  capability net_bind_service,
+  capability audit_write,
+  capability dac_read_search,
+  capability sys_ptrace,
+  capability kill,
+  capability sys_chroot,
+  network,
+  unix,
+  signal (send, receive) peer=confos-session,
+  signal (receive) peer=unconfined,
+  ptrace (read, readby) peer=confos-session,
+  ptrace (read, readby) peer=unconfined,
+  ptrace (read),
+  / r,
+  /** r,
+  /usr/** mr,
+  /lib/** mr,
+  /lib64/** mr,
+  /home/** rwkl,
+  /root/** rwkl,
+  /data/confos/{,**} rwkl,
+  /tmp/** rwkl,
+  /var/** rwkl,
+  /run/** rwkl,
+  deny /run/confos{,-*}{,/**} wkl,
+  deny /data/confos/work{,/**} wkl,
+  /dev/null rw,
+  /dev/zero rw,
+  /dev/full rw,
+  /dev/tty rw,
+  /dev/console rw,
+  /dev/ptmx rw,
+  /dev/pts/** rw,
+  /dev/ttyS* rw,
+  /dev/tty[0-9]* rw,
+  /dev/random rw,
+  /dev/urandom rw,
+  /dev/shm/** rwkl,
+  /proc/** r,
+  deny /proc/sys/** w,
+  /proc/*/attr/** r,
+  owner /proc/*/fd/** rw,
+  /sys/** r,
+"""
+    for d in opened:
+        esc = "".join("\\" + c if c in '\\[]{}*?^"' else c for c in d.rstrip("/"))
+        policy += f'  "{esc}/**" rwklmix,\n'
+    exes = set()
+    for entry in sorted(root.rglob("*")):
+        if entry.is_symlink() or (entry.is_file() and entry.stat().st_mode & 0o111):
+            path = "/" + str(entry.relative_to(root))
+            if '"' in path or "\n" in path:
+                raise ValueError("unsupported executable path name")
+            exes.add(path)
+    for path in sorted(exes):
+        esc = "".join("\\" + c if c in '\\[]{}*?^' else c for c in path)
+        mode = "Ux" if path in ("/usr/bin/confos",) else "ix"
+        policy += f'  "{esc}" {mode},\n'
+    return policy + "}\n"
+
+
+def build_root(decl, store, tree, sources, stage, log=print):
+    """Make the root of a generation from a declaration: package payloads + rendered settings."""
+    os.umask(0o022)
+    stage = Path(stage)
+    root = stage / "root"
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir(parents=True)
+    root.chmod(0o755)
+    names = {r[1] for r in decl.kind("package")}
+    for need in ("base-files", "glibc", "confos-boot", "confos", "confpkg", "linux", "bash"):
+        if need not in names:
+            raise ValueError(f"the declaration must name the package {need} (the system cannot boot without it)")
+    cp = confpkg()
+    pkgs = resolve_packages(decl, store, decl.tree, sources, stage, log)
+    for p in pkgs:
+        cp.install_one(str(p), str(root))
+    render(decl, root)
+    opened = json.loads((root / "etc/confos/open.json").read_text())
+    put(root, "/etc/confos/session.apparmor", session_policy(root, opened))
+    # the declaration itself, and its identity, inside the image it describes
+    for name, data in decl.files:
+        put(root, f"/etc/confos/declaration/{name}", data)
+    put(root, "/etc/confos/identity", decl.identity + "\n")
+    put(root, "/etc/confos/system.json", json.dumps(system_record(decl), indent=1, sort_keys=True) + "\n")
+    # every rendered file goes into the passport of the pseudo-package "declaration"
+    owned = set()
+    for n in os.listdir(root / cp.DB):
+        if n.endswith(".passport"):
+            owned.update(cp.read_passport((root / cp.DB / n).read_text())["files"])
+    lines = []
+    for rel in cp.walk_sorted(str(root)):
+        if rel in owned or rel.startswith(cp.DB + "/") or rel == cp.DB:
+            continue
+        lines.extend(l for l in cp.passport_lines_for(str(root), [rel]))
+    passport = [cp.FORMAT, "name declaration", f"version {decl.identity}"] + \
+        [f"source {n} sha256 {hashlib.sha256(d).hexdigest()}" for n, d in decl.files] + \
+        ["recipe - sha256 -", "built-with " + " ".join(f"{p.name[:-8]}" for p in pkgs)] + lines
+    put(root, f"/{cp.DB}/declaration.passport", "\n".join(passport) + "\n")
+    return root
+
+
+def squash(root, out):
+    subprocess.run(["mksquashfs", str(root), str(out), "-noappend", "-comp", "zstd", "-mkfs-time", str(EPOCH),
+                    "-all-time", str(EPOCH), "-no-progress", "-processors", "4"], check=True,
+                   stdout=subprocess.DEVNULL)
+
+
+def boot_config(gen):
+    return (f"linux /generations/{gen}/vmlinuz console=tty0 console=ttyS0,115200 confos.generation={gen}\n"
+            f"initrd /generations/{gen}/initramfs\nboot\n")
+
+
+def install_generation(root, sqfs, decl, system):
+    """Copy a built generation onto the system partition and select it (the last step of apply)."""
+    gen = decl.identity
+    g = Path(system) / "generations" / gen
+    if g.exists():
+        shutil.rmtree(g)
+    g.mkdir(parents=True)
+    release = (root / "boot/kernel-release").read_text().strip()
+    shutil.copyfile(sqfs, g / "root.sqfs")
+    shutil.copyfile(root / "boot" / f"vmlinuz-{release}", g / "vmlinuz")
+    shutil.copyfile(root / "usr/lib/confos/boot/initramfs", g / "initramfs")
+    (g / "declaration").mkdir()
+    for name, data in decl.files:
+        p = g / "declaration" / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+    os.sync()
+    new = Path(system) / "boot.cfg.new"
+    new.write_text(boot_config(gen))
+    with open(new, "rb") as f:
+        os.fsync(f.fileno())
+    os.replace(new, Path(system) / "boot.cfg")
+    fd = os.open(system, os.O_RDONLY | os.O_DIRECTORY)
+    os.fsync(fd)
+    os.close(fd)
+    os.sync()
+    return gen
+
+
+# ------------------------------------------------------------------ commands
+def running_identity():
+    try:
+        return Path("/etc/confos/identity").read_text().strip()
+    except OSError:
+        return None
+
+
+def cmd_status(args):
+    ident = running_identity()
+    ready = Path("/run/confos-ready")
+    if ident and ready.exists() and ready.read_text().strip() == ident:
+        print("APPLIED " + ident, flush=True)
+        return 0
+    print("NOT-READY", flush=True)
+    return 1
+
+
+def cmd_show(args):
+    base = Path("/etc/confos/declaration")
+    for p in sorted(base.rglob("*")):
+        if p.is_file():
+            print(f"# file {p.relative_to(base)}")
+            sys.stdout.write(p.read_text())
+    return 0
+
+
+def cmd_check(args):
+    d = Declaration(args[0] if args else CANDIDATE)
+    print(f"OK {d.identity} {len(d.rows)} lines")
+    return 0
+
+
+def remount(mode):
+    subprocess.run(["mount", "-o", f"remount,{mode}", str(SYSTEM)], check=True)
+
+
+def cmd_apply(args):
+    if os.geteuid() != 0:
+        sys.exit("confos apply: needs the superuser (sudo confos apply)")
+    lock = open("/run/confos-apply.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    path = Path(args[0]) if args else CANDIDATE
+    d = Declaration(path)
+    if d.identity == running_identity():
+        return cmd_status([])
+    stage = DATA / "work"
+    if stage.exists():
+        shutil.rmtree(stage)
+    stage.mkdir(parents=True)
+    d.take_tree(stage / "brought-tree")
+    previous = (SYSTEM / "boot.cfg").read_bytes()
+    print(f"APPLYING {d.identity}", flush=True)
+    try:
+        remount("rw")
+        root = build_root(d, SYSTEM / "packages", d.tree, SYSTEM / "sources", stage,
+                          log=lambda m: print(m, flush=True))
+        squash(root, stage / "root.sqfs")
+        keep_release(d, SYSTEM)
+        install_generation(root, stage / "root.sqfs", d, SYSTEM)
+        state = SYSTEM / "state"
+        state.mkdir(exist_ok=True)
+        (state / "applied").write_text(d.identity + "\n")
+        os.sync()
+        remount("ro")
+    except BaseException:
+        if (SYSTEM / "boot.cfg").read_bytes() == previous:
+            shutil.rmtree(SYSTEM / "generations" / d.identity, ignore_errors=True)
+        os.sync()
+        subprocess.run(["mount", "-o", "remount,ro", str(SYSTEM)])
+        shutil.rmtree(stage, ignore_errors=True)
+        raise
+    shutil.rmtree(stage, ignore_errors=True)
+    print(f"SELECTED {d.identity}; restarting; after the restart `confos status` prints APPLIED {d.identity}",
+          flush=True)
+    subprocess.run(["reboot"])
+    return 0
+
+
+def need_root(what):
+    if os.geteuid() != 0:
+        sys.exit(f"confos {what}: needs the superuser")
+
+
+def drop_links(path):
+    """Remove every symbolic link a session left among the components of PATH (absolute), from
+    the top down, so that what boot-prepare creates, owns or mounts at PATH is PATH itself and not
+    the place a link names (lead notice 6). A link of the read-only image is the system's own and
+    stays (it cannot be removed)."""
+    p = Path("/")
+    for part in Path(path).parts[1:]:
+        p = p / part
+        if p.is_symlink():
+            try:
+                p.unlink()
+                print(f"confos: removed the link {p} (a path the declaration names)", flush=True)
+            except OSError:
+                pass
+        elif not p.exists():
+            break
+
+
+def cmd_boot_prepare(args):
+    """Run unconfined by rc.boot: bring the running computer to what the image's /etc says."""
+    need_root("boot-prepare")
+    hostname = Path("/etc/hostname").read_text().strip()
+    Path("/proc/sys/kernel/hostname").write_text(hostname)
+    Path("/proc/sys/vm/memfd_noexec").write_text("2")
+    for name, value in json.loads(Path("/etc/confos/sysctls.json").read_text()).items():
+        Path("/proc/sys", *name.split(".")).write_text(value)
+    subprocess.run(["nft", "-f", "/etc/confos/rules.nft"], check=True)
+    with open("/run/confos-rules.nft", "w") as f:   # what was loaded, readable in every session
+        subprocess.run(["nft", "list", "ruleset"], stdout=f, check=True)
+    os.chmod("/run/confos-rules.nft", 0o644)
+    for line in Path("/etc/passwd").read_text().splitlines():
+        name, _, uid, gid, _, home, shell = line.split(":")
+        if home.startswith("/home/"):
+            p = Path(home)
+            drop_links(home)
+            p.mkdir(parents=True, exist_ok=True)
+            os.chown(p, int(uid), int(gid))
+            p.chmod(0o750)
+    # home files of the declaration (and the empty startup files) are bound read-only over the home
+    for path in json.loads(Path("/etc/confos/home-files.json").read_text()):
+        if not path.startswith("/home/"):
+            continue
+        target, source = Path(path), Path("/run/root-view" + path)
+        drop_links(str(target.parent))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            subprocess.run(["rm", "-rf", "--", str(target)], check=True)
+        target.touch(exist_ok=True)
+        subprocess.run(["mount", "--bind", str(source), str(target)], check=True)
+        subprocess.run(["mount", "-o", "remount,bind,ro,nosuid,nodev", str(target)], check=True)
+    # the folders opened by "open" lines: the only writable places where code may run
+    homes = {f[5]: (int(f[2]), int(f[3])) for f in (l.split(":") for l in Path("/etc/passwd").read_text().splitlines())
+             if f[5].startswith("/home/")}
+    for d in json.loads(Path("/etc/confos/open.json").read_text()):
+        p = Path(d)
+        drop_links(d)
+        if not p.exists():
+            p.mkdir(parents=True)
+            owner = next((o for h, o in homes.items() if d.startswith(h + "/")), None)
+            if owner:   # a folder opened inside a home belongs to that home's account
+                q = p
+                while str(q) not in homes:
+                    os.chown(q, *owner)
+                    q = q.parent
+        subprocess.run(["mount", "--bind", d, d], check=True)
+        subprocess.run(["mount", "-o", "remount,bind,exec,nosuid,nodev", d], check=True)
+    subprocess.run(["apparmor_parser", "-r", "-W", "/etc/confos/session.apparmor"], check=True)
+    return 0
+
+
+def cmd_boot_done(args):
+    """Run by rc.boot when the generation in force has finished starting (services and the SSH
+    server are up), before it reports READY: from now on nothing of an earlier declaration is
+    needed to go back, so everything the declaration in force does not bring leaves /system."""
+    need_root("boot-done")
+    lock = open("/run/confos-apply.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    record = json.loads(Path("/etc/confos/system.json").read_text())
+    current = running_identity()
+    if record["generation"] != current:
+        raise ValueError(f"the record names generation {record['generation']}, the image is {current}")
+    if not (SYSTEM / "generations" / current / "root.sqfs").is_file():
+        raise ValueError(f"the generation in force {current} is not on the system partition")
+    remount("rw")
+    try:
+        removed = prune(SYSTEM, record)
+        os.sync()
+    finally:
+        remount("ro")
+    print(f"confos: the system partition holds what the declaration in force brings ({removed} removed)",
+          flush=True)
+    return 0
+
+
+def enter(profile, argv, **kw):
+    def pre():
+        with open("/proc/self/attr/apparmor/exec", "w") as f:
+            f.write(f"exec {profile}")
+    return subprocess.Popen(argv, preexec_fn=pre, **kw)
+
+
+def cmd_supervise(args):
+    need_root("supervise")
+    services = json.loads(Path("/etc/confos/services.json").read_text())
+    logs = Path("/var/log/confos")
+    logs.mkdir(parents=True, exist_ok=True)
+    children = {}
+    while True:
+        for name, s in services.items():
+            if s["state"] == "enabled" and (name not in children or children[name].poll() is not None):
+                with open(logs / f"{name}.log", "ab", buffering=0) as out:
+                    children[name] = enter("confos-session", s["argv"], stdin=subprocess.DEVNULL, stdout=out,
+                                           stderr=subprocess.STDOUT, start_new_session=True,
+                                           env={"PATH": "/usr/local/bin:/usr/bin:/usr/sbin", "HOME": "/root",
+                                                "LANG": "C.UTF-8"})
+        time.sleep(0.25)
+        running = {n: c.pid for n, c in children.items() if c.poll() is None}
+        Path("/run/confos-services.json").write_text(json.dumps(running, sort_keys=True) + "\n")
+        enabled = {n for n, s in services.items() if s["state"] == "enabled"}
+        ready = Path("/run/confos-services-ready")
+        if set(running) == enabled:
+            ready.touch()
+        else:
+            ready.unlink(missing_ok=True)
+        time.sleep(0.75)
+
+
+def cmd_services(args):
+    services = json.loads(Path("/etc/confos/services.json").read_text())
+    try:
+        running = json.loads(Path("/run/confos-services.json").read_text())
+    except OSError:
+        running = {}
+    for name, s in sorted(services.items()):
+        print(name, s["state"], running.get(name, "-"), " ".join(s["argv"]))
+    return 0
+
+
+def cmd_rules(args):
+    if os.geteuid() == 0:
+        return subprocess.run(["nft", "list", "ruleset"]).returncode
+    sys.stdout.write(Path("/run/confos-rules.nft").read_text())
+    return 0
+
+
+def cmd_reboot(args, sig=15):
+    need_root("reboot" if sig == 15 else "poweroff")
+    os.kill(1, sig)
+    return 0
+
+
+def main():
+    os.umask(0o022)   # the image must not depend on the umask of the caller
+    cmds = {"status": cmd_status, "apply": cmd_apply, "check": cmd_check, "show": cmd_show,
+            "services": cmd_services, "boot-prepare": cmd_boot_prepare, "rules": cmd_rules,
+            "reboot": cmd_reboot, "poweroff": lambda a: cmd_reboot(a, 12),
+            "supervise": cmd_supervise, "boot-done": cmd_boot_done}
+    if len(sys.argv) < 2 or sys.argv[1] not in cmds:
+        sys.exit("usage: confos status|apply [FILE]|check [FILE]|show|services|rules|reboot|poweroff")
+    try:
+        sys.exit(cmds[sys.argv[1]](sys.argv[2:]) or 0)
+    except (ValueError, RuntimeError, OSError) as e:
+        print(f"confos: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

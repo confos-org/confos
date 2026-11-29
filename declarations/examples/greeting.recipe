@@ -1,0 +1,6 @@
+name: greeting
+version: 1.0
+source: greeting.c 291e6c2cc0d451455712896fd644be202f2d7f868114f6a56e1792d7ec4fc300
+build:
+mkdir -p $DEST/usr/bin
+gcc -O2 -o $DEST/usr/bin/greeting $SOURCES/greeting.c

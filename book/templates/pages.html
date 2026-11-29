@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="$lang$" xml:lang="$lang$">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>$if(top)$$pagetitle$ – ConfOS $version$ – $title$$else$ConfOS $version$ – $title$$endif$</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="sitenav top">
+<span class="prev">$if(previous.url)$<a href="$previous.url$" rel="previous">$previous-label$: $previous.title$</a>$endif$</span>
+<span class="up">$if(top)$<a href="$top.url$" rel="top">$title$</a>$endif$</span>
+<span class="next">$if(next.url)$<a href="$next.url$" rel="next">$next-label$: $next.title$</a>$endif$</span>
+</nav>
+$if(top)$
+$else$
+${ titlepage.html() }
+$opening$
+$if(toc)$
+<nav id="TOC" role="doc-toc">
+<h2>$toc-title$</h2>
+$table-of-contents$
+</nav>
+$endif$
+$endif$
+$body$
+<nav class="sitenav bottom">
+<span class="prev">$if(previous.url)$<a href="$previous.url$" rel="previous">$previous-label$: $previous.title$</a>$endif$</span>
+<span class="up">$if(top)$<a href="$top.url$" rel="top">$title$</a>$endif$</span>
+<span class="next">$if(next.url)$<a href="$next.url$" rel="next">$next-label$: $next.title$</a>$endif$</span>
+</nav>
+</body>
+</html>

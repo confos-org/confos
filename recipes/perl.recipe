@@ -1,0 +1,18 @@
+name: perl
+version: 5.44.0
+source: perl-5.44.0.tar.xz 505cf43912e9480495c344c70260452e32aa2a73c546a026b3f100053b23ce91
+source: files/guards 201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131
+needs: zlib bzip2
+build:
+python3 $SOURCES/guards/guard.py perl .
+export BUILD_ZLIB=False
+export BUILD_BZIP2=0
+sh Configure -des -D prefix=/usr -D vendorprefix=/usr \
+  -D privlib=/usr/lib/perl5/5.44/core_perl -D archlib=/usr/lib/perl5/5.44/core_perl \
+  -D sitelib=/usr/lib/perl5/5.44/site_perl -D sitearch=/usr/lib/perl5/5.44/site_perl \
+  -D vendorlib=/usr/lib/perl5/5.44/vendor_perl -D vendorarch=/usr/lib/perl5/5.44/vendor_perl \
+  -D man1dir=none -D man3dir=none -D useshrplib -D usethreads
+make
+# install.perl: the install target also runs installman, which puts DESTDIR in front of the
+# empty man directories (man1dir=none) and so writes every manual page into the top of DEST
+make DESTDIR=$DEST install.perl

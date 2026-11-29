@@ -1,0 +1,14 @@
+name: python
+version: 3.14.7
+source: Python-3.14.7.tar.xz 3b48dac8fb59f62eaa67ac83c1eb12bda1b7a08406dd286e252c11a66be27f81
+source: Python-3.14.7-openssl_4-1.patch 707a0c457192ac2f3b5b8a51481bc5ebd12db22d57c1dbe0256138ee6e070792
+source: files/guards 201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131
+needs: zlib bzip2 xz libffi openssl ncurses readline mpdecimal
+build:
+patch -Np1 -i $SOURCES/Python-3.14.7-openssl_4-1.patch
+python3 $SOURCES/guards/guard.py python .
+./configure --prefix=/usr --enable-shared --without-ensurepip --without-static-libpython --without-remote-debug
+make
+make DESTDIR=$DEST install
+find $DEST -name __pycache__ -prune -exec rm -rf {} +
+rm -rf $DEST/usr/lib/python3.14/test $DEST/usr/lib/python3.14/idlelib/idle_test

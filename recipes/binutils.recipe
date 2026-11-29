@@ -1,0 +1,13 @@
+name: binutils
+version: 2.47
+source: binutils-2.47.tar.xz 154ab23b60070e8f27013c22977f1129425d67d1e8acd6e13010e617811e4cff
+needs: zlib zstd
+build:
+mkdir -v build
+cd build
+../configure --prefix=/usr --sysconfdir=/etc --enable-ld=default --enable-plugins --enable-shared \
+             --disable-werror --enable-64-bit-bfd --enable-new-dtags --with-system-zlib \
+             --enable-default-hash-style=gnu --with-lib-path=/usr/lib --disable-nls --enable-gprofng=no
+make tooldir=/usr
+make tooldir=/usr DESTDIR=$DEST install
+rm -rfv $DEST/usr/lib/lib{bfd,ctf,ctf-nobfd,gprofng,opcodes,sframe}.a

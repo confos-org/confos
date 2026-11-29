@@ -1,0 +1,692 @@
+#!/usr/bin/env python3
+# confpkg - build, install and inspect confpkg packages.
+# SPDX-License-Identifier: MIT
+#
+# A recipe (see FORMAT.md) is built into one file <name>-<version>.confpkg: an xz-compressed tar
+# archive whose first member is "passport" (plain text) and whose other members are the files of
+# the program under "root/". Installing a package copies files; nothing inside a package is run.
+import hashlib, io, lzma, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, time
+
+FORMAT = "confpkg 1"
+FIXED_MTIME = 1767225600            # 2026-01-01T00:00:00Z, the time of every member
+DB = "usr/lib/confpkg"              # where installed passports live, relative to a root
+BOOTSTRAP_MARK = DB + "/bootstrap-tools"
+DROP_DIRS = ["usr/share/doc", "usr/share/info", "usr/share/man", "usr/share/gtk-doc",
+             "usr/share/locale", "usr/local/share/man", "usr/share/help"]
+MERGE = {"bin": "usr/bin", "sbin": "usr/sbin", "lib": "usr/lib", "usr/lib64": "usr/lib"}
+
+
+def die(msg):
+    print("confpkg: " + msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+# ---------------------------------------------------------------- recipes
+def parse_recipe(path, text=None):
+    """Parse a recipe. TEXT, when given, is the recipe as already read (and checked) from PATH."""
+    if text is None:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    head, sep, script = text.partition("\nbuild:\n")
+    if not sep:
+        die(f"{path}: no 'build:' line")
+    r = {"sources": [], "needs": [], "options": {}, "script": script, "path": path,
+         "sha256": hashlib.sha256(text.encode()).hexdigest()}
+    for n, line in enumerate(head.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, _, val = line.partition(":")
+        key, val = key.strip(), val.strip()
+        if key in ("name", "version"):
+            r[key] = val
+        elif key == "source":
+            parts = val.split()
+            if len(parts) != 2:
+                die(f"{path}:{n}: source needs '<file> <sha256>'")
+            r["sources"].append((parts[0], parts[1]))
+        elif key == "needs":
+            r["needs"] += val.split()
+        elif key == "option":
+            k, _, v = val.partition("=")
+            r["options"][k.strip()] = v.strip()
+        else:
+            die(f"{path}:{n}: unknown key '{key}'")
+    for k in ("name", "version"):
+        if k not in r:
+            die(f"{path}: missing '{k}'")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", r["name"]):
+        die(f"{path}: bad name")
+    return r
+
+
+# Folders a program writes into a tree when it runs over it (Python's byte code). They are not
+# source: a folder checksum leaves them out, and a copy of a checked folder leaves them out too,
+# so what is used is exactly what was checked.
+CACHE_DIRS = ("__pycache__",)
+
+
+def copy_tree(src, dst):
+    shutil.copytree(src, dst, symlinks=True, ignore=shutil.ignore_patterns(*CACHE_DIRS))
+
+
+def tree_sha256(d):
+    """Checksum of a directory of our own: sha256 of its deterministic uncompressed tar
+    (cache folders, CACHE_DIRS, left out)."""
+    buf = io.BytesIO()
+    write_tar(buf, d, None, normalize=True, skip=CACHE_DIRS)
+    return hashlib.sha256(buf.getvalue()).hexdigest()
+
+
+def locate_source(fname, srcdirs):
+    for d in srcdirs:
+        p = os.path.join(d, fname)
+        if os.path.exists(p):
+            return p
+    die(f"source {fname} not found in {':'.join(srcdirs)}")
+
+
+def check_source(path, want):
+    got = tree_sha256(path) if os.path.isdir(path) else sha256_file(path)
+    if got != want:
+        die(f"checksum mismatch for {path}: recipe {want}, file {got}")
+    return got
+
+
+# ---------------------------------------------------------------- archives
+def walk_sorted(top, skip=()):
+    out = []
+    for dp, dns, fns in os.walk(top):
+        dns[:] = sorted(n for n in dns if n not in skip)
+        for n in dns + fns:
+            full = os.path.join(dp, n)
+            out.append(os.path.relpath(full, top))
+    return sorted(out)
+
+
+def tarinfo_for(full, arcname, linkmap, normalize=False):
+    st = os.lstat(full)
+    ti = tarfile.TarInfo(arcname)
+    ti.mtime = FIXED_MTIME
+    ti.uid, ti.gid = (0, 0) if normalize else (st.st_uid, st.st_gid)
+    ti.uname = ti.gname = ""
+    ti.mode = stat.S_IMODE(st.st_mode)
+    if normalize:  # a folder of our own: only "executable or not" counts, not owner or umask
+        ti.mode = 0o755 if (ti.mode & 0o111 or stat.S_ISDIR(st.st_mode)) else 0o644
+    if stat.S_ISLNK(st.st_mode):
+        ti.type, ti.linkname = tarfile.SYMTYPE, os.readlink(full)
+    elif stat.S_ISDIR(st.st_mode):
+        ti.type = tarfile.DIRTYPE
+    elif stat.S_ISREG(st.st_mode):
+        key = (st.st_dev, st.st_ino)
+        if st.st_nlink > 1 and linkmap is not None and key in linkmap:
+            ti.type, ti.linkname = tarfile.LNKTYPE, linkmap[key]
+        else:
+            ti.type, ti.size = tarfile.REGTYPE, st.st_size
+            if st.st_nlink > 1 and linkmap is not None:
+                linkmap[key] = arcname
+    else:
+        die(f"unsupported file type: {full}")
+    return ti
+
+
+def write_tar(fileobj, top, prefix, first=None, normalize=False, skip=()):
+    linkmap = {}
+    with tarfile.open(fileobj=fileobj, mode="w", format=tarfile.GNU_FORMAT) as tf:
+        if first:
+            name, data = first
+            ti = tarfile.TarInfo(name)
+            ti.mtime, ti.mode, ti.size, ti.uname, ti.gname = FIXED_MTIME, 0o644, len(data), "", ""
+            tf.addfile(ti, io.BytesIO(data))
+        for rel in walk_sorted(top, skip):
+            full = os.path.join(top, rel)
+            arc = rel if prefix is None else prefix + "/" + rel
+            ti = tarinfo_for(full, arc, linkmap, normalize)
+            if ti.type == tarfile.REGTYPE:
+                with open(full, "rb") as f:
+                    tf.addfile(ti, f)
+            else:
+                tf.addfile(ti)
+
+
+def passport_lines(dest):
+    return passport_lines_for(dest, walk_sorted(dest))
+
+
+def passport_lines_for(dest, rels):
+    lines, seen = [], {}
+    for rel in rels:
+        full = os.path.join(dest, rel)
+        st = os.lstat(full)
+        mode = "%04o" % stat.S_IMODE(st.st_mode)
+        own = f"{st.st_uid}:{st.st_gid}"
+        if stat.S_ISLNK(st.st_mode):
+            lines.append(f"link {rel} -> {os.readlink(full)}")
+        elif stat.S_ISDIR(st.st_mode):
+            lines.append(f"dir {rel} {mode} {own}")
+        else:
+            key = (st.st_dev, st.st_ino)
+            if st.st_nlink > 1 and key in seen:
+                lines.append(f"hardlink {rel} -> {seen[key]}")
+                continue
+            seen[key] = rel
+            lines.append(f"file {rel} {mode} {own} {st.st_size} {sha256_file(full)}")
+    return lines
+
+
+def read_passport(text):
+    p = {"files": {}, "built-with": [], "sources": []}
+    for line in text.splitlines():
+        k, _, v = line.partition(" ")
+        if k in ("file", "dir", "link", "hardlink"):
+            path = v.split(" ", 1)[0]
+            p["files"][path] = line
+        elif k == "source":
+            p["sources"].append(v)
+        elif k == "built-with":
+            p["built-with"] = v.split()
+        else:
+            p[k] = v
+    return p
+
+
+def open_package(path):
+    try:
+        tf = tarfile.open(path, mode="r:xz")
+        first = tf.next()
+    except (tarfile.TarError, lzma.LZMAError, EOFError) as e:
+        raise Bad(f"not a confpkg archive: {e}")
+    if first is None or first.name != "passport" or not first.isreg():
+        raise Bad("the first member is not the passport")
+    text = tf.extractfile(first).read().decode("utf-8", "replace")
+    if not text.startswith(FORMAT + "\n"):
+        raise Bad("unknown format")
+    return tf, text
+
+
+# ---------------------------------------------------------------- build
+def installed(root):
+    d = os.path.join(root, DB)
+    out = {}
+    if os.path.isdir(d):
+        for n in sorted(os.listdir(d)):
+            if n.endswith(".passport"):
+                p = read_passport(open(os.path.join(d, n)).read())
+                out[p["name"]] = p["version"]
+    return out
+
+
+def is_elf(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read(4) == b"\x7fELF"
+    except OSError:
+        return False
+
+
+def postprocess(dest, opts, log):
+    for d in DROP_DIRS:
+        p = os.path.join(dest, d)
+        if os.path.lexists(p):
+            shutil.rmtree(p)
+            log(f"dropped {d}")
+    for src, dst in MERGE.items():
+        p = os.path.join(dest, src)
+        if os.path.isdir(p) and not os.path.islink(p):
+            log(f"merging {src} into {dst}")
+            for rel in walk_sorted(p):
+                a, b = os.path.join(p, rel), os.path.join(dest, dst, rel)
+                if os.path.isdir(a) and not os.path.islink(a):
+                    os.makedirs(b, exist_ok=True)
+                elif os.path.islink(a) and not os.readlink(a).startswith("/"):
+                    absolute = os.path.normpath(os.path.join("/" + os.path.dirname(os.path.join(src, rel)),
+                                                             os.readlink(a)))
+                    os.makedirs(os.path.dirname(b), exist_ok=True)
+                    if os.path.lexists(b):
+                        os.unlink(b)
+                    os.symlink(os.path.relpath(absolute, "/" + os.path.dirname(os.path.join(dst, rel))), b)
+                    os.unlink(a)
+                else:
+                    os.makedirs(os.path.dirname(b), exist_ok=True)
+                    os.replace(a, b)
+            shutil.rmtree(p)
+    for rel in walk_sorted(dest):
+        full = os.path.join(dest, rel)
+        if os.path.islink(full) or not os.path.isfile(full):
+            continue
+        if rel.endswith(".la") and rel.startswith("usr/lib"):
+            os.unlink(full)
+            continue
+        if opts.get("strip", "yes") == "yes" and is_elf(full):
+            mode = stat.S_IMODE(os.lstat(full).st_mode)
+            os.chmod(full, mode | 0o200)
+            subprocess.run(["strip", "--strip-debug", full], stderr=subprocess.DEVNULL)
+            os.chmod(full, mode)
+    # remove directories left empty by the steps above (not the top)
+    for dp, dns, fns in sorted(os.walk(dest, topdown=False), key=lambda x: -len(x[0])):
+        if dp != dest and not os.listdir(dp) and opts.get("keep-empty-dirs") != "yes":
+            os.rmdir(dp)
+
+
+def confined():
+    """True when this process runs under an AppArmor profile (a session of a person)."""
+    try:
+        label = open("/proc/self/attr/current").read().strip()
+    except OSError:
+        return False
+    return label not in ("unconfined", "")
+
+
+def code_allowed_fd(fd):
+    """The ConfOS check of confos-code.h, for a recipe: its build commands are code.
+    The open descriptor is checked, not a path: the bytes read afterwards from the same
+    descriptor are the bytes that were checked, whatever the path names a moment later."""
+    if not confined():
+        return True
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        return True                    # terminal, pipe, socket: typed input (5.4 q4)
+    return not (os.fstatvfs(fd).f_flag & os.ST_NOEXEC)
+
+
+def read_checked_recipe(path):
+    """Open the recipe once, check that descriptor, and return the text read from it."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC)
+    except OSError as e:
+        die(f"{path}: {e.strerror}")
+    with os.fdopen(fd, "rb") as f:
+        if not code_allowed_fd(f.fileno()):
+            die(f"refused: the recipe {path} is not recorded in the declaration (saved code input)")
+        data = f.read()
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        die(f"{path}: not UTF-8 text")
+
+
+def cmd_build(args):
+    import argparse
+    ap = argparse.ArgumentParser(prog="confpkg build")
+    ap.add_argument("recipe")
+    ap.add_argument("--sources", required=True, help="folders with source files, ':'-separated")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--work", default="/tmp/confpkg-work")
+    ap.add_argument("--root", default="/", help="root whose installed packages are the build environment")
+    ap.add_argument("--jobs", default=os.environ.get("JOBS", "4"))
+    ap.add_argument("--keep", action="store_true")
+    a = ap.parse_args(args)
+    r = parse_recipe(a.recipe, read_checked_recipe(a.recipe))
+    have = installed(a.root)
+    missing = [n for n in r["needs"] if n not in have]
+    if missing:
+        die(f"{r['name']}: needed packages not installed: {' '.join(missing)}")
+    srcdirs = a.sources.split(":")
+    work = os.path.join(a.work, f"{r['name']}-{r['version']}")
+    if os.path.exists(work):
+        shutil.rmtree(work)
+    srcs, tree, dest = (os.path.join(work, x) for x in ("sources", "tree", "dest"))
+    for d in (srcs, tree, dest):
+        os.makedirs(d)
+    logf = open(os.path.join(a.out, f"{r['name']}-{r['version']}.log"), "w")
+
+    def log(m):
+        logf.write("confpkg: " + m + "\n")
+        logf.flush()
+    src_lines = []
+    for fname, want in r["sources"]:
+        # copy first, then check the copy: the build uses exactly the bytes that were checked,
+        # whatever the source path names after the check (case request 113, lead notice 6)
+        p = locate_source(fname, srcdirs)
+        base = os.path.basename(fname.rstrip("/"))
+        copy = os.path.join(srcs, base)
+        if os.path.isdir(p):
+            copy_tree(p, copy)
+        else:
+            shutil.copyfile(p, copy)
+        check_source(copy, want)
+        src_lines.append(f"source {base} sha256 {want}")
+    # unpack the first source as the build tree
+    top = tree
+    if r["sources"]:
+        first = os.path.join(srcs, os.path.basename(r["sources"][0][0].rstrip("/")))
+        if os.path.isdir(first):
+            top = os.path.join(tree, os.path.basename(first))
+            copy_tree(first, top)
+        elif re.search(r"\.(tar(\.(gz|xz|bz2|zst))?|tgz)$", first):
+            subprocess.run(["tar", "-xf", first, "-C", tree, "--no-same-owner"], check=True)
+            ents = os.listdir(tree)
+            if len(ents) == 1 and os.path.isdir(os.path.join(tree, ents[0])):
+                top = os.path.join(tree, ents[0])
+    env = {"PATH": "/usr/bin:/usr/sbin", "HOME": work, "LC_ALL": "POSIX", "TERM": "dumb",
+           "SHELL": "/bin/bash", "DEST": dest, "SOURCES": srcs, "NAME": r["name"],
+           "VERSION": r["version"], "JOBS": str(a.jobs), "MAKEFLAGS": f"-j{a.jobs}",
+           "SOURCE_DATE_EPOCH": str(FIXED_MTIME), "TZ": "UTC", "TMPDIR": os.path.join(work, "tmp")}
+    os.makedirs(env["TMPDIR"])
+    os.umask(0o022)
+    log(f"building {r['name']}-{r['version']} in {top}")
+    t0 = time.time()
+    res = subprocess.run(["bash", "-e", "-x", "-c", "set -o pipefail\n" + r["script"]], cwd=top, env=env,
+                         stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    if res.returncode != 0:
+        log(f"FAILED with status {res.returncode} after {int(time.time()-t0)} s")
+        die(f"{r['name']}: build failed, see {logf.name}")
+    log(f"build commands done in {int(time.time()-t0)} s")
+    postprocess(dest, r["options"], log)
+    built_with = [f"{n}-{v}" for n, v in sorted(have.items())]
+    if os.path.exists(os.path.join(a.root, BOOTSTRAP_MARK)):
+        built_with.insert(0, "bootstrap-tools")
+    pp = [FORMAT, f"name {r['name']}", f"version {r['version']}"] + src_lines + [
+        f"recipe {os.path.basename(a.recipe)} sha256 {r['sha256']}",
+        "built-with " + " ".join(built_with)] + passport_lines(dest)
+    data = ("\n".join(pp) + "\n").encode()
+    out = os.path.join(a.out, f"{r['name']}-{r['version']}.confpkg")
+    tmp = out + ".part"
+    with lzma.open(tmp, "wb", preset=6) as xf:
+        write_tar(xf, dest, "root", first=("passport", data))
+    os.replace(tmp, out)
+    log(f"wrote {out} sha256 {sha256_file(out)} in {int(time.time()-t0)} s total")
+    if not a.keep:
+        shutil.rmtree(work)
+    print(out)
+
+
+# ---------------------------------------------------------------- install / inspect
+def cmd_install(args):
+    import argparse
+    ap = argparse.ArgumentParser(prog="confpkg install")
+    ap.add_argument("packages", nargs="+")
+    ap.add_argument("--root", default="/")
+    a = ap.parse_args(args)
+    if os.path.realpath(a.root) == "/" and confined():
+        die("refused: programs are installed on this computer only through the declaration "
+            "(a line 'package NAME VERSION', then confos apply)")
+    for pkg in a.packages:
+        install_one(pkg, a.root)
+
+
+class Bad(ValueError):
+    """A package that must not be trusted."""
+
+
+def safe_rel(rel):
+    parts = rel.split("/")
+    return bool(rel) and not rel.startswith("/") and "\0" not in rel and \
+        all(p not in ("", ".", "..") for p in parts)
+
+
+def validate(tf, text, pkg, checksums=False):
+    """Check every member of the archive against the passport, before anything is written.
+    Returns the parsed passport and the members in archive order. Raises Bad on any problem."""
+    pp = read_passport(text)
+    for path in pp["files"]:
+        if not safe_rel(path):
+            raise Bad(f"unsafe path in the passport: {path!r}")
+    for k in ("name", "version"):
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9+._~-]*", pp.get(k, "")):
+            raise Bad(f"invalid {k} in the passport")
+    members, seen, links, regular = [], set(), set(), set()
+    passports = 0
+    for m in tf.getmembers():
+        if m.name == "passport":
+            passports += 1
+            if passports > 1:
+                raise Bad("more than one passport member")
+            continue
+        if not m.name.startswith("root/"):
+            raise Bad(f"member outside root/: {m.name!r}")
+        rel = m.name[5:]
+        if not safe_rel(rel):
+            raise Bad(f"unsafe member path: {m.name!r}")
+        if rel in seen:
+            raise Bad(f"member twice in the archive: {rel}")
+        seen.add(rel)
+        parts = rel.split("/")
+        for i in range(1, len(parts)):
+            if "/".join(parts[:i]) in links:
+                raise Bad(f"member below a link of the same package: {rel}")
+        line = pp["files"].get(rel)
+        if line is None:
+            raise Bad(f"member not in the passport: {rel}")
+        f = line.split(" ")
+        kind = f[0]
+        if m.isreg():
+            if kind != "file" or len(f) != 6:
+                raise Bad(f"type of {rel} differs from the passport (archive: file, passport: {kind})")
+            if int(f[2], 8) != m.mode or f[3] != f"{m.uid}:{m.gid}" or int(f[4]) != m.size:
+                raise Bad(f"mode, owner or size of {rel} differs from the passport")
+            if checksums:
+                h = hashlib.sha256()
+                src = tf.extractfile(m)
+                for b in iter(lambda: src.read(1 << 20), b""):
+                    h.update(b)
+                if h.hexdigest() != f[5]:
+                    raise Bad(f"checksum of {rel} differs from the passport")
+            regular.add(rel)
+        elif m.isdir():
+            if kind != "dir" or len(f) != 4 or int(f[2], 8) != m.mode or f[3] != f"{m.uid}:{m.gid}":
+                raise Bad(f"type, mode or owner of {rel} differs from the passport")
+        elif m.issym():
+            if kind != "link" or line != f"link {rel} -> {m.linkname}":
+                raise Bad(f"type or target of {rel} differs from the passport")
+            links.add(rel)
+        elif m.islnk():
+            target = m.linkname[5:] if m.linkname.startswith("root/") else None
+            if kind != "hardlink" or target is None or line != f"hardlink {rel} -> {target}" \
+                    or target not in regular:
+                raise Bad(f"hard link {rel} differs from the passport or does not name an earlier file")
+        else:
+            raise Bad(f"{rel}: special files (devices, pipes) are not allowed in a package")
+        members.append(m)
+    missing = sorted(set(pp["files"]) - seen)
+    if missing:
+        raise Bad(f"passport and archive disagree: {len(missing)} passport entries have no member, "
+                  f"first {missing[0]}")
+    return pp, members
+
+
+def no_link_on_the_way(rootfs, rel):
+    """Refuse to write through a symbolic link: every parent of the target must be a real folder."""
+    cur = rootfs
+    for part in rel.split("/")[:-1]:
+        cur = os.path.join(cur, part)
+        if os.path.islink(cur):
+            raise Bad(f"{rel}: the folder {os.path.relpath(cur, rootfs)} is a symbolic link in the root")
+        if os.path.lexists(cur) and not os.path.isdir(cur):
+            raise Bad(f"{rel}: {os.path.relpath(cur, rootfs)} is not a folder in the root")
+
+
+def install_one(pkg, root):
+    try:
+        tf, text = open_package(pkg)
+        pp, members = validate(tf, text, pkg)
+    except Bad as e:
+        die(f"{pkg}: refused: {e}")
+    files = pp["files"]
+    rootfs = os.path.abspath(root)
+    am_root = os.geteuid() == 0
+    # ownership: no path of another installed package may be overwritten
+    db = os.path.join(rootfs, DB)
+    old = None
+    if os.path.isdir(db):
+        for n in sorted(os.listdir(db)):
+            if not n.endswith(".passport"):
+                continue
+            other = read_passport(open(os.path.join(db, n)).read())
+            if other.get("name") == pp["name"]:
+                old = other
+                continue
+            for path, line in files.items():
+                if not line.startswith("dir ") and path in other["files"] \
+                        and not other["files"][path].startswith("dir "):
+                    die(f"{pkg}: refused: {path} belongs to the installed package {other['name']}")
+    try:
+        for m in members:
+            no_link_on_the_way(rootfs, m.name[5:])
+    except Bad as e:
+        die(f"{pkg}: refused: {e}")
+    for m in members:
+        rel = m.name[5:]
+        target = os.path.join(rootfs, rel)
+        no_link_on_the_way(rootfs, rel)   # again: an earlier member may have changed the tree
+        if m.isdir():
+            if os.path.islink(target) or (os.path.lexists(target) and not os.path.isdir(target)):
+                os.unlink(target)
+            existed = os.path.isdir(target)
+            os.makedirs(target, exist_ok=True)
+            try:
+                if am_root:
+                    os.lchown(target, m.uid, m.gid)
+                os.chmod(target, m.mode)
+            except PermissionError:
+                if not existed:   # a folder that is a mount point of the running system may refuse
+                    raise
+            continue
+        if os.path.lexists(target):
+            if os.path.isdir(target) and not os.path.islink(target):
+                die(f"{pkg}: {rel} is a directory in the root")
+            os.unlink(target)
+        if m.issym():
+            os.symlink(m.linkname, target)
+        elif m.islnk():
+            os.link(os.path.join(rootfs, m.linkname[5:]), target)
+            continue
+        else:
+            h = hashlib.sha256()
+            with tf.extractfile(m) as src, open(target, "xb") as dst:
+                for b in iter(lambda: src.read(1 << 20), b""):
+                    h.update(b)
+                    dst.write(b)
+            if h.hexdigest() != files[rel].split()[-1]:
+                os.unlink(target)
+                die(f"{pkg}: checksum of {rel} differs from its passport")
+        if am_root:   # owner first: changing the owner clears the set-user-ID bit
+            os.lchown(target, m.uid, m.gid)
+        if not m.issym():
+            os.chmod(target, m.mode)
+            os.utime(target, (FIXED_MTIME, FIXED_MTIME))
+    # a new version of an installed package: its files that the new one no longer has go away
+    if old:
+        for path, line in old["files"].items():
+            if path not in files and not line.startswith("dir ") and safe_rel(path):
+                t = os.path.join(rootfs, path)
+                try:
+                    no_link_on_the_way(rootfs, path)
+                    if os.path.lexists(t) and not (os.path.isdir(t) and not os.path.islink(t)):
+                        os.unlink(t)
+                except Bad:
+                    pass
+    os.makedirs(db, exist_ok=True)
+    with open(os.path.join(db, pp["name"] + ".passport"), "w") as f:
+        f.write(text)
+    print(f"installed {pp['name']}-{pp['version']}")
+
+
+def cmd_info(args):
+    for pkg in args:
+        try:
+            tf, text = open_package(pkg)
+        except Bad as e:
+            die(f"{pkg}: {e}")
+        try:
+            sys.stdout.write(text)
+            sys.stdout.flush()
+        except BrokenPipeError:
+            os._exit(0)
+
+
+def cmd_verify(args):
+    bad = 0
+    for pkg in args:
+        try:
+            tf, text = open_package(pkg)
+            validate(tf, text, pkg, checksums=True)
+            print(f"{pkg}: ok")
+        except (Bad, tarfile.TarError, lzma.LZMAError, OSError, ValueError) as e:
+            print(f"{pkg}: BAD: {e}")
+            bad += 1
+    sys.exit(1 if bad else 0)
+
+
+def owned_paths(root):
+    d = os.path.join(root, DB)
+    owners = {}
+    for n in sorted(os.listdir(d)):
+        if n.endswith(".passport"):
+            p = read_passport(open(os.path.join(d, n)).read())
+            for path in p["files"]:
+                owners.setdefault(path, []).append(p["name"])
+            owners.setdefault(f"{DB}/{n}", []).append("(passport)")
+    return owners
+
+
+def cmd_list(args):
+    root = args[0] if args else "/"
+    for n, v in installed(root).items():
+        print(f"{n} {v}")
+
+
+def cmd_unowned(args):
+    """List every path under ROOT that no installed passport names (or that two name)."""
+    root = args[0] if args else "/"
+    skip = set(args[1:])
+    owners = owned_paths(root)
+    for rel in walk_sorted(root):
+        if any(rel == s or rel.startswith(s + "/") for s in skip):
+            continue
+        o = owners.get(rel)
+        if o is None:
+            print(f"unowned {rel}")
+
+
+def cmd_check(args):
+    """Compare every file of a root with the passports installed in it."""
+    root = args[0] if args else "/"
+    bad = 0
+    d = os.path.join(root, DB)
+    for n in sorted(os.listdir(d)):
+        if not n.endswith(".passport"):
+            continue
+        for line in read_passport(open(os.path.join(d, n)).read())["files"].values():
+            f = line.split()
+            path = os.path.join(root, f[1])
+            if f[0] == "file":
+                if not os.path.isfile(path) or sha256_file(path) != f[-1]:
+                    print(f"changed {f[1]} ({n[:-9]})")
+                    bad += 1
+            elif f[0] == "link":
+                if not os.path.islink(path) or os.readlink(path) != f[3]:
+                    print(f"changed {f[1]} ({n[:-9]})")
+                    bad += 1
+    print("check: " + ("ok" if not bad else f"{bad} differences"))
+    sys.exit(1 if bad else 0)
+
+
+def cmd_treesum(args):
+    for d in args:
+        print(f"{tree_sha256(d)}  {d}")
+
+
+def main():
+    os.umask(0o022)
+    if len(sys.argv) < 2:
+        die("usage: confpkg build|install|info|verify|list|unowned|check|treesum ...")
+    cmd, rest = sys.argv[1], sys.argv[2:]
+    fn = {"build": cmd_build, "install": cmd_install, "info": cmd_info, "verify": cmd_verify,
+          "list": cmd_list, "unowned": cmd_unowned, "check": cmd_check,
+          "treesum": cmd_treesum}.get(cmd)
+    if not fn:
+        die(f"unknown command {cmd}")
+    fn(rest)
+
+
+if __name__ == "__main__":
+    main()
