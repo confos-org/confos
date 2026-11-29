@@ -1,6 +1,6 @@
 name: iana-etc
-version: 20260805
-source: iana-etc-20260805.tar.gz 29270860664e324107537f32ea476a333ca52d71b59c74bc06ecc3b0fa9cf490
+version: 20261119
+source: iana-etc-20261119.tar.gz e674f0fff7df6b18b3387114b246e184e5413679a874bc28e8bde8ac2cdb2529
 build:
 mkdir -p $DEST/etc
 cp services protocols $DEST/etc
