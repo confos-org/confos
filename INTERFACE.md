@@ -1,4 +1,4 @@
-# ConfOS 0.81: interface
+# ConfOS 0.82: interface
 
 Everything a party that did not build the system needs to build a clean installation, boot it,
 reach it, change its declaration, and inspect a disk without the system's help.
@@ -6,7 +6,7 @@ reach it, change its declaration, and inspect a disk without the system's help.
 ## 1. A clean installation from source and a declaration
 
 1. Build the packages from the source archive by `PROCEDURE.md` (stages 1 to 3). The result is a
-   folder with one `<name>-<version>.confpkg` per recipe of `recipes/ORDER` (63 for 0.81 and 0.80; 62 for 0.70).
+   folder with one `<name>-<version>.confpkg` per recipe of `recipes/ORDER` (63 for 0.82, 0.81 and 0.80; 62 for 0.70).
 2. Write a declaration (section 5) in a folder of its own, with every file its lines name.
 3. Inside the new root of the bootstrap (as in `PROCEDURE.md` section 6):
 
@@ -41,8 +41,9 @@ Lines of the serial log:
 
 | line | meaning |
 |---|---|
-| `CONFOS READY <identity>` | the declaration `<identity>` is in force and the services are started |
-| `CONFOS BOOT DONE 0.81` | the boot script finished |
+| `CONFOS SERVICE FAILED <name>` | the service `<name>` did not stay up within 20 s of the start; the boot goes on (since 0.82), the SSH server is already up, and the supervisor keeps restarting the service (its output: `/var/log/confos/<name>.log`; the names also in `/run/confos-services-failed`) |
+| `CONFOS READY <identity>` | the declaration `<identity>` is in force and the services were started (a service that does not stay up is reported by the line before) |
+| `CONFOS BOOT DONE 0.82` | the boot script finished |
 | `CONFOS BOOT FAILED: <what>` | the boot script stopped; no login prompt follows |
 | `confos login:` | the login prompt on the serial console (accounts with a `password` line) |
 
@@ -56,7 +57,13 @@ The SSH server (dropbear) listens on port 22. An account logs in with the keys o
 (rendered from the declaration), never a file in a home folder. Passwords are never accepted over SSH
 (the server runs with `-s`); a `password` line is for the console only. The host key (ed25519) is made at every boot, so clients
 must not pin it (`-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`). The server does
-not offer SFTP; transfer files with `ssh HOST 'cat > FILE' < FILE`.
+not offer SFTP; transfer files with `ssh HOST 'cat > FILE' < FILE`. A session gets the `LANG` of the
+line `setting locale` (since 0.82; a login shell sets the same `LANG` again from `/etc/locale.conf`
+through `/etc/profile`) and the `PATH` the SSH server sets (`/usr/bin:/bin` for an account,
+`/usr/sbin:/usr/bin:/sbin:/bin` for root; a login shell sets `/usr/bin:/usr/sbin`).
+
+The SSH server starts before the services are awaited, so a service that cannot stay up does not
+make the computer unreachable (since 0.82).
 
 Every session (SSH, the console, `sudo`, every service) runs confined by the AppArmor profile
 `confos-session`; `cat /proc/self/attr/current` prints `confos-session (enforce)`.
@@ -80,7 +87,7 @@ comments). One line names one thing; a second line for the same thing is an erro
 
 | line | meaning |
 |---|---|
-| `base 0.81` | required, exactly once (this line or the next): the release whose rules and recipes apply (a `package` line names a version; together with `base` it pins the recipe and the sources). The computer must keep the tree of that release (`/system/tree`, or `/system/trees/RELEASE` after an update) |
+| `base 0.82` | required, exactly once (this line or the next): the release whose rules and recipes apply (a `package` line names a version; together with `base` it pins the recipe and the sources). The computer must keep the tree of that release (`/system/tree`, or `/system/trees/RELEASE` after an update) |
 | `base RELEASE FOLDER SHA256` | the same for a release whose tree the person brings: `FOLDER` (below the declaration's folder) holds the release tree (`recipes/`, `files/`, `tools/`, as `git archive RELEASE` gives it), `SHA256` is its checksum (`confpkg treesum FOLDER`; only "executable or not" of a mode counts; `__pycache__` folders are left out of the checksum and are not copied). This is how the system is updated (section 9) |
 | `include FILE` | another file of the same description (path relative to this file's folder, below it) |
 | `package NAME VERSION` | install the package built from the base's recipe `recipes/NAME.recipe` of that version |
@@ -89,14 +96,16 @@ comments). One line names one thing; a second line for the same thing is an erro
 | `group NAME GID` | a group |
 | `password NAME HASH` | a crypt hash for console login (`*` = none, the default) |
 | `authorized-key NAME TYPE KEY` | an SSH key of an account (several lines for several keys) |
-| `file PATH MODE [UID:GID] SHA256 SOURCE` | a file of the image from `SOURCE` beside the declaration; `PATH` under `/home/ACCOUNT/`, `/usr/local/`, `/etc/confos/user/`, or `/etc/sudoers.d/NAME` (mode 0440, owner 0:0, no includes) |
+| `file PATH MODE [UID:GID] SHA256 SOURCE` | a file of the image from `SOURCE` beside the declaration; `PATH` under `/home/ACCOUNT/`, `/usr/local/`, `/etc/confos/user/`, or `/etc/sudoers.d/NAME` (mode 0440, owner 0:0, no includes). The target, the mode, the owner, the source and its SHA-256 are checked by `confos check` as by `confos apply` (since 0.82) |
 | `compile PATH MODE SHA256 SOURCE [FLAG...]` | a C program compiled from `SOURCE` into the image (`PATH` under `/usr/local/` or `/home/`); flags `-O*`, `-std=`, `-Wall`, `-Wextra`, `-Werror`, `-pedantic` |
 | `setting hostname NAME` | host name (default `confos`) |
 | `setting timezone ZONE` | a zone of tzdata (default `Etc/UTC`) |
-| `setting locale NAME` | `C.UTF-8` (default), `en_US.UTF-8`, `C`, `POSIX` |
+| `setting locale NAME` | `C.UTF-8` (default), `en_US.UTF-8`, `C`, `POSIX`: the `LANG` of every session (login shells, SSH commands, the console) and of every service (since 0.82; written into `/etc/locale.conf`) |
 | `setting sysctl:KEY VALUE` | a kernel parameter set at every start |
 | `network IFACE ADDRESS/PREFIX [GATEWAY]` | a fixed address; `IFACE` = `auto` takes the first interface. No other address or route is configured: router advertisements and address autoconfiguration are off, and IPv6 is off on every interface without an IPv6 `network` line (the loopback interface keeps 127.0.0.1 and ::1) |
-| `service NAME enabled\|disabled /PATH/PROGRAM [ARG...]` | a program started at boot and restarted when it ends, as root, confined like a session; output in `/var/log/confos/NAME.log` |
+| `network IFACE dhcp` | the address, the default route and the name servers of `IFACE` (or `auto`) are asked from the network by DHCP (IPv4), since 0.82. The boot starts the DHCP client `/usr/sbin/dhcpcd -B -4 IFACE`, which a `package` line must bring (a recipe beside the declaration; book 2, *Living in ConfOS*), under the profile `confos-net` (section 5a). What the DHCP server gives is what this line leaves open; `/etc/resolv.conf` is then a link of the image to `/run/confos-net/resolv.conf`, which only the DHCP client writes |
+| `wifi IFACE FILE SHA256` | the saved wireless networks of `IFACE` (since 0.82): `FILE`, a `wpa_supplicant` configuration beside the declaration with the SHA-256 `SHA256`, is written into the image as `/etc/confos/wifi/IFACE.conf` (mode 0600, read-only), and the boot starts `/usr/sbin/wpa_supplicant -i IFACE -c /etc/confos/wifi/IFACE.conf -D nl80211`, which a `package` line must bring, under the profile `confos-net`. A file that sets `ctrl_interface`, `ctrl_interface_group`, `update_config`, `pkcs11_engine_path`, `pkcs11_module_path`, `opensc_engine_path`, `load_dynamic_eap`, `engine`, `engine_id`, `engine2` or `engine2_id` is refused: no tool can add or save a network past the line, and the file names no code. One line per interface; the address comes from a `network` line of the same interface |
+| `service NAME enabled\|disabled /PATH/PROGRAM [ARG...]` | a program started at boot and restarted when it ends, as root, confined like a session; output in `/var/log/confos/NAME.log`. One that does not stay up is reported (`CONFOS SERVICE FAILED NAME`, section 2) and does not stop the boot (since 0.82) |
 | `rule NAME 'add rule inet confos input ...'` | one rule of the packet filter (one statement, no includes) |
 | `open PATH` | the folder opening line (rule 1): in `PATH` and below it a person's own scripts and compiled programs run; nowhere else |
 
@@ -104,9 +113,27 @@ A declaration must name at least the packages base-files, glibc, bash, linux, co
 and confpkg. `declarations/base.conf` names the whole base; `declarations/law.conf` adds three
 `open` lines; `declarations/examples/` holds a package of one's own (`greeting`).
 
-Not supported in 0.81, so the corresponding cases are unobserved: an account server (question 9),
-a "newest version" selector (a `package` line always names a version), saved Wi-Fi networks and
-Bluetooth pairings (no radio stack in the virtual machine base), loadable kernel modules (none).
+Not supported in 0.82, so the corresponding cases are unobserved: an account server (question 9),
+a "newest version" selector (a `package` line always names a version), Bluetooth pairings, loadable
+kernel modules (none). Saved Wi-Fi networks are `wifi` lines since 0.82; a virtual machine has no
+radio, and the kernel of the base has no simulated one: a kernel of one's own with
+`CONFIG_MAC80211_HWSIM=y` (a `package linux 7.1.8 RECIPE SHA256` line, book 1 section 10.4) gives
+two simulated radios, `wlan0` and `wlan1`.
+
+## 5a. Wireless networks and DHCP: the profile confos-net
+
+The programs of `wifi` and `network IFACE dhcp` lines are started at boot by `confos supervise`
+(restarted at most every 5 s when they end), not as services: they run as root under the AppArmor
+profile `confos-net`, which has `net_admin`, `net_raw` and `net_bind_service`, runs only files of the
+image (`ix`; no opened folder, no `confos`), reads `/etc`, `/usr`, `/proc` and `/sys`, and writes only
+below `/run/confos-net` (and the network's kernel parameters, `/proc/sys/net`). No session can enter
+that profile, signal or trace its processes, or write below `/run/confos-net`: the session profile
+keeps `net_admin` and `net_raw` refused, so a session, root included, still cannot set an address, a
+route, or bring an interface up or down (case G-NETWORK). wpa_supplicant runs without a control
+interface (case G-SAVED-NETWORK). A recipe of a DHCP client for this line must keep its state below
+`/run/confos-net` (for dhcpcd: `--runstatedir=/run/confos-net --dbdir=/run/confos-net/dhcpcd`).
+Output of each program: `/run/confos-net/wifi-IFACE.log`, `/run/confos-net/dhcp-IFACE.log`;
+process ids: `/run/confos-net.json` and `confos services`.
 
 **Identity.** One file: the SHA-256 of its bytes. Several files: the SHA-256 of the lines
 `<relative name>\0<SHA-256 of the file>\n`, in the order the files are read (main file first, each
@@ -121,10 +148,10 @@ unchanged makes a new generation. Assemble from a main file named `declaration.c
 | command | who | what |
 |---|---|---|
 | `confos status` | anyone | prints `APPLIED <identity>` (exit 0) when the declaration in force has finished booting and the system partition holds only what its lines bring (section 7); otherwise `NOT-READY` (exit 1). This is the report of success to wait for. |
-| `confos apply [FILE]` | superuser | applies `FILE`, by default the candidate `/data/confos/declaration.conf` (the folder `/data/confos` belongs to root, mode 0700; inputs of the lines lie beside the file). Prints `APPLYING <identity>`, builds packages that are not in the store, makes and writes the new generation, prints `SELECTED <identity>; restarting ...` and restarts the computer. If the identity is already in force it only prints the status. On an error it prints `confos: <reason>` and exits 1; the declaration in force does not change. |
-| `confos check [FILE]` | anyone | parses and validates; prints `OK <identity> <n> lines` |
+| `confos apply [FILE]` | superuser | applies `FILE`, by default the candidate `/data/confos/declaration.conf` (the folder `/data/confos` belongs to root, mode 0700; inputs of the lines lie beside the file). Prints `APPLYING <identity>`, builds packages that are not in the store, makes and writes the new generation, prints `SELECTED <identity>; restarting ...` and restarts the computer. If the identity is already in force it only prints the status. On an error it prints `confos: <reason>` and exits 1; the declaration in force does not change, and whatever the application put on the system partition (packages it built, their logs) is removed again, each path printed as `removing /system/...`, so that `APPLIED` stays true; the build logs are kept in `/data/confos/logs/` (since 0.82). |
+| `confos check [FILE]` | anyone | parses and validates every line as `confos apply` does before it builds, including the inputs of `file`, `compile`, `wifi` and recipe lines with their SHA-256 (since 0.82); prints `OK <identity> <n> lines`, or `confos: FILE:LINE: <reason>` and exits 1. What only the build shows (a recipe that fails, a program that a `wifi` or `dhcp` line needs and no `package` line brings) is found by `confos apply` |
 | `confos show` | anyone | prints every file of the declaration in force |
-| `confos services` | anyone | each `service` line: name, state, process id or `-`, command |
+| `confos services` | anyone | each `service` line: name, state, process id or `-`, command; then each program of a `wifi` or `network IFACE dhcp` line: `wifi-IFACE` or `dhcp-IFACE`, `line`, process id or `-`, command |
 | `confos rules` | anyone | the packet filter in force: the live `nft list ruleset` for the superuser, otherwise the ruleset as loaded at boot (`/run/confos-rules.nft`; nothing can change it afterwards) |
 | `reboot`, `poweroff` (`/usr/sbin`) | superuser | restart or power off; from a session they ask through `confos reboot` / `confos poweroff`; an ordinary account gets `needs the superuser`. `sudo reboot` works for an account with a sudo rule |
 
@@ -189,11 +216,12 @@ Reading a disk without the system: copy partition 2 out of the raw file
 | `usr/lib/confpkg/declaration.passport` | the same for every file rendered from the declaration (accounts, settings, keys, rules, the session profile, files of `file` and `compile` lines, the declaration itself) |
 | `etc/passwd`, `etc/group`, `etc/shadow` | accounts |
 | `etc/hostname`, `etc/hosts`, `etc/localtime`, `etc/timezone`, `etc/locale.conf`, `etc/network.conf` | settings |
+| `etc/confos/wifi/<iface>.conf`, `etc/confos/net.json`, `etc/resolv.conf` | saved networks of `wifi` lines; the programs the boot starts for `wifi` and `network IFACE dhcp` lines; with a `dhcp` line, the link to `/run/confos-net/resolv.conf` (since 0.82) |
 | `etc/confos/identity` | the identity of the declaration of this image |
 | `etc/confos/declaration/` | its files |
 | `etc/confos/services.json`, `sysctls.json`, `open.json`, `home-files.json` | services, kernel parameters, opened folders, read-only files bound into homes |
 | `etc/confos/rules.nft` | the packet filter |
-| `etc/confos/session.apparmor` | the profile of every session |
+| `etc/confos/session.apparmor` | the profile of every session (`confos-session`) and of the programs of `wifi` and `dhcp` lines (`confos-net`) |
 | `etc/dropbear/authorized_keys/<account>` | SSH keys |
 | `etc/sudoers`, `etc/sudoers.d/` | rights |
 
@@ -201,7 +229,8 @@ Every path of the image is named by exactly one passport (`confpkg unowned ROOT`
 prints nothing for images made by `confos-assemble` or `confos apply`).
 
 Live views inside: `mount` (or `/proc/self/mountinfo`), `/proc/self/attr/current`,
-`/run/confos-services.json`, `/run/confos-ready`, `confos status`, `confos show`, `confpkg list /`,
+`/run/confos-services.json`, `/run/confos-services-failed`, `/run/confos-net.json`, `/run/confos-net/`,
+`/run/confos-ready`, `confos status`, `confos show`, `confpkg list /`,
 `confpkg check /`.
 
 ## 8. Packages of the cases

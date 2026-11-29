@@ -9,7 +9,7 @@ documentclass: report
 
 ## About this book
 
-*Building ConfOS* ends with a computer that boots ConfOS 0.81 and builds all of its packages again by itself. This
+*Building ConfOS* ends with a computer that boots ConfOS 0.82 and builds all of its packages again by itself. This
 book is about the days after that: how to read the declaration of your computer, how to bring a program onto it, how
 to set it up, where your own work runs, what a refusal means, and how ConfOS is updated.
 
@@ -24,9 +24,12 @@ examples.
 
 ## How the examples were made
 
-Every command in this book was performed on ConfOS 0.81, booted in a virtual machine (QEMU with KVM, 4 processors,
-8 GiB of memory) from the disk that chapter 10 of *Building ConfOS* assembles, on 29 November 2026 between 00:13 and
-01:01 UTC. That disk was assembled from `declarations/law.conf` of the ConfOS tree: the declaration of the base with
+Every command in this book was performed in a virtual machine (QEMU with KVM, 4 processors, 8 GiB of memory) booted
+from the disk that chapter 10 of *Building ConfOS* assembles. The sections that ConfOS 0.82 changed (3.3 Language,
+3.5 and 3.6 on the network and Wi-Fi, 3.8 and 5.4 on services, 5.3 on failed applications, 7.2 and the reference in
+chapter 8) were performed on ConfOS 0.82 on 29 November 2026 between 04:22 and 04:34 UTC; the other sections were
+performed on ConfOS 0.81 on 29 November 2026 between 00:13 and 01:01 UTC, and 0.82 behaves the same there (where an
+output names the release, it says 0.81). That disk was assembled from `declarations/law.conf` of the ConfOS tree: the declaration of the base with
 three opened folders added (`/home/tester/work`, `/root/work`, `/home/tester/build`). The outputs are shown as the
 machine printed them, shortened only where a line says so.
 
@@ -105,7 +108,7 @@ root@confos:/data/confos# confos show | grep -v '^#' | awk 'NF {print $1}' | sor
       3 setting
 ```
 
-ConfOS 0.81 knows fifteen kinds of lines:
+ConfOS 0.82 knows fifteen kinds of lines:
 
 | kind | names | chapter |
 |---|---|---|
@@ -114,7 +117,8 @@ ConfOS 0.81 knows fifteen kinds of lines:
 | `package` | a program, built from a recipe of the base or of your own | 2 |
 | `account`, `group`, `password`, `authorized-key` | the accounts and how they log in | 3 |
 | `setting` | host name, time zone, language, kernel parameters | 3 |
-| `network` | a fixed address | 3 |
+| `network` | a fixed address, or an address by DHCP | 3 |
+| `wifi` | the saved wireless networks of an interface | 3 |
 | `service` | a program started at boot | 3 |
 | `rule` | a rule of the packet filter | 3 |
 | `file` | a file placed into the image | 5 |
@@ -495,35 +499,40 @@ The time zone is in force. The language is not; the next section says why.
 ## 3.3 Language
 
 `setting locale NAME`
-:   `C.UTF-8` (the default), `en_US.UTF-8`, `C` or `POSIX`.
+:   `C.UTF-8` (the default), `en_US.UTF-8`, `C` or `POSIX`: the language (`LANG`) of every session, login shells and
+    SSH commands alike, and of every service.
 
-**In ConfOS 0.81 this line does not reach the sessions.** It writes `/etc/locale.conf`, but nothing reads that file,
-and the start file of the shells, `/etc/profile` of the package base-files, sets `C.UTF-8` for everyone:
+The declaration of the base names the default in `base.conf`, so that it is visible. To use American English, change
+that line (a second `setting locale` line would be refused as a duplicate) and apply:
 
 ```
-root@workbench:~# cat /etc/locale.conf
+root@confos:/data/confos# grep -n '^setting locale' base.conf
+71:setting locale C.UTF-8
+root@confos:/data/confos# sed -i 's/^setting locale C.UTF-8$/setting locale en_US.UTF-8/' base.conf
+root@confos:/data/confos# grep -n '^setting locale' base.conf
+71:setting locale en_US.UTF-8
+root@confos:/data/confos# confos apply
+SELECTED b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9; restarting; after the restart `confos status` prints APPLIED b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9
+(serial console of the restart)
+CONFOS READY b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9
+CONFOS BOOT DONE 0.82
+root@confos:~# cat /etc/locale.conf
 LANG=en_US.UTF-8
-root@workbench:~# grep -rn "LANG" /etc/profile /etc/profile.d 2>/dev/null | head
-/etc/profile:2:export LANG=C.UTF-8
-sam@workbench:~$ echo LANG=$LANG; locale | head -3; exit
-LANG=C.UTF-8
-LANG=C.UTF-8
-LC_CTYPE="C.UTF-8"
-LC_NUMERIC="C.UTF-8"
-```
-
-(The last command was typed in a login shell over SSH.) The locale `en_US.UTF-8` itself is there, and a person may
-choose it for a command or for a session:
-
-```
-root@workbench:~# LANG=en_US.UTF-8 locale | head -2; LANG=en_US.UTF-8 date
+tester@confos:~$ echo LANG=$LANG; locale | head -3; date
+LANG=en_US.UTF-8
 LANG=en_US.UTF-8
 LC_CTYPE="en_US.UTF-8"
-Sun Nov 29 01:52:27 AM CET 2026
+LC_NUMERIC="en_US.UTF-8"
+Sun Nov 29 04:22:51 AM UTC 2026
+tester@confos:~$ bash -lc 'echo "LANG in a login shell: $LANG"'
+LANG in a login shell: en_US.UTF-8
 ```
 
-Until a release of ConfOS makes the line work, leave it at `C.UTF-8`, so that the declaration says what the sessions
-get.
+Since ConfOS 0.82 the line reaches every session: the SSH server passes the language of the line to every command,
+and the start file of the shells, `/etc/profile`, reads it from `/etc/locale.conf` for every login shell. Services
+get it as well. (In 0.81 the line wrote only `/etc/locale.conf`, and every session had `C.UTF-8`.) A person may still
+choose another language for one command or one session, `LANG=C.UTF-8 date`: that is the person's own action and
+changes nothing on the computer.
 
 ## 3.4 Host name and kernel parameters
 
@@ -566,81 +575,59 @@ RTNETLINK answers: Operation not permitted
 exit 2
 ```
 
-To change the address, change the line and apply. ConfOS 0.81 has no form of the line that asks for an address by
-DHCP, and no line for the name servers (there is no `/etc/resolv.conf`): on a network without a fixed address the
-computer cannot be reached in 0.81. The next section says what is missing.
+To change the address, change the line and apply. On a network that gives addresses by DHCP, the line is `network
+IFACE dhcp` (since ConfOS 0.82; section 3.6). (The outputs of this section are those of 0.81; 0.82 does the same.)
 
-## 3.6 Network and Wi-Fi (waiting for a change of ConfOS)
-
-*This section shows how far ConfOS 0.81 goes with Wi-Fi, and where it stops. It will be completed when a release of
-ConfOS brings the lines that are missing.*
+## 3.6 Network and Wi-Fi
 
 ### Introduction
 
 This section is written for any computer: the Wi-Fi chip and its firmware are your own, and you find out what they
-are as chapter 10.4 of *Building ConfOS* explains. The examples were performed in a virtual machine, which has no
-radio of its own; the kernel there was given two simulated radios instead, so that every step up to the radio itself
-could be tried.
+are as chapter 10.4 of *Building ConfOS* explains. The examples were performed on ConfOS 0.82 in a virtual machine,
+which has no radio of its own; its kernel was given two simulated radios instead, and the second one played the
+access point of a protected network, so that every step, joining the network included, could be tried. The radio of
+a real computer has not been tried.
 
 What a computer needs for each kind of network:
 
-- **A wired network with a fixed address**: the driver of the network card in the kernel, and one `network` line.
-  ConfOS 0.81 does this completely (section 3.5).
-- **A wired network that gives addresses by DHCP**: in addition, a DHCP client, a program that asks the network for an
-  address and sets it, and a place for the name servers the network names.
+- **A wired network with a fixed address**: the driver of the network card in the kernel, and one `network` line
+  (section 3.5).
+- **A network that gives addresses by DHCP**: in addition, a DHCP client, a program that asks the network for an
+  address, a route and the name servers, and the line `network IFACE dhcp`.
 - **Wi-Fi**: in addition, the kernel's wireless stack, the driver and the firmware of the chip, a program that joins
-  a protected network (wpa_supplicant, which needs the library libnl), and the saved networks: the names and keys of
-  the networks the computer may join.
+  a protected network (wpa_supplicant, which needs the library libnl), and the saved networks, the names and keys of
+  the networks the computer may join: the line `wifi IFACE FILE SHA256`.
 
-**ConfOS 0.81 stops before the last steps.** Every program can be built and installed by its line, and the saved
-network is in force and cannot be changed around the declaration; but a program started by a `service` line has no
-right to change the network, so it cannot bring a wireless interface up or set an address. "What 0.81 does not do"
-below shows the refusal and explains what a later release must add. Until then, a Wi-Fi network on ConfOS is
-something you can prepare, not use.
+`network IFACE dhcp`
+:   The address, the default route and the name servers of `IFACE` (or `auto`) are asked from the network. The boot
+    starts `/usr/sbin/dhcpcd -B -4 IFACE`. The address the network gives is what this line leaves open: the
+    declaration does not show it and does not promise it. `/etc/resolv.conf` is a link of the image to
+    `/run/confos-net/resolv.conf`, which only the DHCP client writes.
+
+`wifi IFACE FILE SHA256`
+:   The saved networks of the interface `IFACE`: `FILE` is a configuration of wpa_supplicant beside the declaration,
+    pinned by its SHA-256; it is written into the image as `/etc/confos/wifi/IFACE.conf`, mode 0600. The boot starts
+    `/usr/sbin/wpa_supplicant -i IFACE -c /etc/confos/wifi/IFACE.conf -D nl80211`. A file that asks for a control
+    interface (`ctrl_interface`), for writing itself (`update_config`), or for modules and engines that would load
+    code (`pkcs11_module_path`, `opensc_engine_path`, `load_dynamic_eap`, `engine_id` and the like) is refused.
+
+The two programs are not in the base: you bring them, and libnl, by recipes of your own, as below. They are not
+services either. The boot starts them as root under a profile of their own, `confos-net`: they may change the network
+(the rights `net_admin` and `net_raw`), they run only files of the image, and they write only below `/run/confos-net`.
+No session, root included, can enter that profile, stop these programs, or write where they write, and a session
+still cannot change an address, a route or an interface. `confos services` lists them with the state `line`, and
+their output is in `/run/confos-net/`.
 
 ### The kernel: wireless stack, driver and firmware
 
-The kernel of ConfOS 0.81 has the wireless stack built in (`CONFIG_CFG80211` and `CONFIG_MAC80211`), but no driver
-for a Wi-Fi chip. A driver, and the firmware file most chips need, enter through a kernel of your own: the recipe of
-the base kernel with your list of options added, beside the declaration, named on the `package linux` line with its
+The kernel of ConfOS has the wireless stack built in (`CONFIG_CFG80211` and `CONFIG_MAC80211`), but no driver for a
+Wi-Fi chip. A driver, and the firmware file most chips need, enter through a kernel of your own: the recipe of the
+base kernel with your list of options added, beside the declaration, named on the `package linux` line with its
 SHA-256. *Building ConfOS*, chapter 10.4, shows how to find the driver and the firmware of your chip and how to build
 the firmware into the kernel (`CONFIG_EXTRA_FIRMWARE`). `HARDWARE.md` in the ConfOS tree has one worked example, a
-laptop with a Broadcom BCM43602 chip; it is an example, not the rule.
-
-For the virtual machine of this section the list of options was one line, the kernel's simulated radios:
-
-```
-# My computer: options on top of the ConfOS kernel configuration.
-# A virtual machine has no radio: two simulated Wi-Fi radios (wlan0, wlan1) stand in for a real chip.
-CONFIG_MAC80211_HWSIM=y
-```
-
-saved as `/data/confos/kernel/my-hardware.config` beside the kernel recipe `/data/confos/kernel/linux.recipe` of
-*Building ConfOS* 10.4, and named in the declaration:
-
-```
-package linux 7.1.8 kernel/linux.recipe 3e2fa0a254c9544966d3fc19cc890574208a5013d7ef52aadfdbd6c3ae5a07bb
-```
-
-After `confos apply` and the restart:
-
-```
-root@confos:~# grep -E 'CONFIG_MAC80211_HWSIM=|CONFIG_CFG80211=' /boot/config-*
-CONFIG_CFG80211=y
-CONFIG_MAC80211_HWSIM=y
-root@confos:~# ip -br link
-lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP>
-eth0             UP             52:54:00:12:34:56 <BROADCAST,MULTICAST,UP,LOWER_UP>
-wlan0            DOWN           02:00:00:00:00:00 <BROADCAST,MULTICAST>
-wlan1            DOWN           02:00:00:00:01:00 <BROADCAST,MULTICAST>
-hwsim0           DOWN           12:00:00:00:00:00 <BROADCAST,MULTICAST>
-sit0@NONE        DOWN           0.0.0.0 <NOARP>
-root@confos:~# ls /sys/class/ieee80211/
-phy0
-phy1
-```
-
-On your own computer the interface of your chip appears in the same way, under the name the kernel gives it.
+laptop with a Broadcom BCM43602 chip; it is an example, not the rule. For the virtual machine of this section the list
+of options was one line, the kernel's simulated radios, saved as `/data/confos/kernel/my-hardware.config` beside the
+kernel recipe `/data/confos/kernel/linux.recipe` of *Building ConfOS* 10.4 (see the transcript below).
 
 ### libnl-3.12.0
 
@@ -673,19 +660,139 @@ make DESTDIR=$DEST install
 `--disable-static`
 :   Only the shared libraries are built.
 
-The line:
-
-```
-package libnl 3.12.0 wifi/libnl.recipe 6f2870b9806fc6fcdc71c1d42f21c5b871fba6f31386b7fb6432ab48d1f84da0
-```
-
 Contents: the libraries of the family in `/usr/lib`, among them `libnl-3.so.200.26.0` with its links `libnl-3.so`
 and `libnl-3.so.200`, and their headers. Every file is listed in the passport, `/usr/lib/confpkg/libnl.passport`.
+
+### dhcpcd-10.5.2
+
+dhcpcd is a DHCP client: it asks the network for an address, a route and the name servers, sets them, and renews
+the address while the computer runs.
+
+- Download: https://github.com/NetworkConfiguration/dhcpcd/releases/download/v10.5.2/dhcpcd-10.5.2.tar.xz
+- SHA-256: `3e476657fdb6eeb38b277da3a48d0ac0113ecce5858ebdcddff2b629faed52b4`
+- Size: 282 KiB
+- Licence: BSD
+- Needs at build time: nothing beyond the build set
+
+`/data/confos/wifi/dhcpcd.recipe`:
+
+```
+name: dhcpcd
+version: 10.5.2
+source: dhcpcd-10.5.2.tar.xz 3e476657fdb6eeb38b277da3a48d0ac0113ecce5858ebdcddff2b629faed52b4
+build:
+./configure --prefix=/usr --sysconfdir=/etc --libexecdir=/usr/lib/dhcpcd \
+            --runstatedir=/run/confos-net --dbdir=/run/confos-net/dhcpcd --disable-privsep
+make
+make DESTDIR=$DEST install
+```
+
+`--libexecdir=/usr/lib/dhcpcd`
+:   The folder for the scripts that dhcpcd runs itself (its hooks), inside the image. One of them writes the name
+    servers into `/etc/resolv.conf`, that is, through its link, into `/run/confos-net/resolv.conf`.
+
+`--runstatedir=/run/confos-net`, `--dbdir=/run/confos-net/dhcpcd`
+:   Its running state and its leases go below `/run/confos-net`, the only place the profile `confos-net` lets it
+    write. A recipe that keeps them elsewhere builds, but the program cannot work under the line.
+
+`--disable-privsep`
+:   Without the separation of privileges, which needs an account of its own (`_dhcpcd`).
+
+Contents: `/usr/sbin/dhcpcd`, its hooks and `/etc/dhcpcd.conf`; every file is listed in
+`/usr/lib/confpkg/dhcpcd.passport`.
+
+### A network that gives addresses by DHCP
+
+The kernel line, the two package lines, and `network eth0 dhcp` instead of the fixed address of the base, applied
+together (the user network of QEMU has a DHCP server):
+
+```
+root@confos:/data/confos# ls kernel wifi
+kernel:
+linux.recipe
+my-hardware.config
+
+wifi:
+ap.conf
+client.conf
+client-ctrl.conf
+dhcpcd-10.5.2.tar.xz
+dhcpcd.recipe
+libnl-3.12.0.tar.gz
+libnl.recipe
+wpa_supplicant-2.12.tar.gz
+wpa_supplicant.config
+wpa_supplicant.recipe
+root@confos:/data/confos# cat kernel/my-hardware.config
+# My computer: options on top of the ConfOS kernel configuration.
+# A virtual machine has no radio: two simulated Wi-Fi radios (wlan0, wlan1) stand in for a real chip.
+CONFIG_MAC80211_HWSIM=y
+root@confos:/data/confos# sed -i "s|^package linux 7.1.8\$|package linux 7.1.8 kernel/linux.recipe $(sha256sum kernel/linux.recipe | cut -d' ' -f1)|" base.conf
+root@confos:/data/confos# sed -i 's|^network auto 10.0.2.15/24 10.0.2.2$|network eth0 dhcp|' base.conf
+root@confos:/data/confos# grep -n '^package linux \|^network' base.conf
+66:package linux 7.1.8 kernel/linux.recipe 3e2fa0a254c9544966d3fc19cc890574208a5013d7ef52aadfdbd6c3ae5a07bb
+72:network eth0 dhcp
+root@confos:/data/confos# echo "package libnl 3.12.0 wifi/libnl.recipe $(sha256sum wifi/libnl.recipe | cut -d" " -f1)" >> declaration.conf
+root@confos:/data/confos# echo "package dhcpcd 10.5.2 wifi/dhcpcd.recipe $(sha256sum wifi/dhcpcd.recipe | cut -d" " -f1)" >> declaration.conf
+root@confos:/data/confos# tail -2 declaration.conf; confos check
+package libnl 3.12.0 wifi/libnl.recipe 6f2870b9806fc6fcdc71c1d42f21c5b871fba6f31386b7fb6432ab48d1f84da0
+package dhcpcd 10.5.2 wifi/dhcpcd.recipe 294632b1731e7a4a6753831c29afc51962b2066431e1d1fda3715b3be963e6c4
+OK f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74 77 lines
+root@confos:/data/confos# confos apply
+installed confos-boot-0.82
+installed libnl-3.12.0
+installed dhcpcd-10.5.2
+SELECTED f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74; restarting; after the restart `confos status` prints APPLIED f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74
+(serial console of the restart)
+CONFOS READY f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74
+root@confos:~# grep -E 'CONFIG_MAC80211_HWSIM=|CONFIG_CFG80211=' /boot/config-*
+CONFIG_CFG80211=y
+CONFIG_MAC80211_HWSIM=y
+root@confos:~# ip -br link
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP>
+eth0             UP             52:54:00:12:34:56 <BROADCAST,MULTICAST,UP,LOWER_UP>
+wlan0            DOWN           02:00:00:00:00:00 <BROADCAST,MULTICAST>
+wlan1            DOWN           02:00:00:00:01:00 <BROADCAST,MULTICAST>
+hwsim0           DOWN           12:00:00:00:00:00 <BROADCAST,MULTICAST>
+sit0@NONE        DOWN           0.0.0.0 <NOARP>
+root@confos:~# confos services
+dhcp-eth0 line 167 /usr/sbin/dhcpcd -B -4 eth0
+root@confos:~# ip -4 -br addr show eth0; ip route
+eth0             UP             10.0.2.15/24
+default via 10.0.2.2 dev eth0 proto dhcp src 10.0.2.15 metric 1002
+10.0.2.0/24 dev eth0 proto dhcp scope link src 10.0.2.15 metric 1002
+root@confos:~# ls -l /etc/resolv.conf; cat /etc/resolv.conf
+lrwxrwxrwx 1 root root 27 Jan  1  2026 /etc/resolv.conf -> /run/confos-net/resolv.conf
+# Generated by dhcpcd from eth0.dhcp
+# /etc/resolv.conf.head can replace this line
+nameserver 10.0.2.3
+# /etc/resolv.conf.tail can replace this line
+root@confos:~# cat /run/confos-net/dhcp-eth0.log
+dhcpcd-10.5.2 starting
+eth0: waiting for carrier
+eth0: carrier acquired
+DUID 00:01:00:01:32:9e:67:16:52:54:00:12:34:56
+eth0: IAID 00:12:34:56
+eth0: soliciting a DHCP lease
+eth0: offered 10.0.2.15 from 10.0.2.2
+eth0: probing address 10.0.2.15/24
+eth0: leased 10.0.2.15 for 86400 seconds
+eth0: adding route to 10.0.2.0/24
+eth0: adding default route via 10.0.2.2
+root@confos:~# cat /proc/$(pgrep -x dhcpcd)/attr/current
+confos-net (enforce)
+```
+
+The application built the kernel, libnl and dhcpcd inside the computer (about seven minutes with 4 processors). The
+interfaces of the two simulated radios, `wlan0` and `wlan1`, are there; `eth0` got its address, its route and its
+name server from the network, the DHCP client runs under `confos-net`, and the SSH connection of the examples came in
+through that address. On your own computer the interface of your chip appears in the same way, under the name the
+kernel gives it.
 
 ### wpa_supplicant-2.12
 
 wpa_supplicant joins a Wi-Fi network: it finds the network, proves that it knows the key (WPA2 or WPA3), and keeps
-the connection. It reads the networks it may join from one configuration file.
+the connection. It reads the networks it may join from one configuration file, the file of the `wifi` line.
 
 - Download: https://w1.fi/releases/wpa_supplicant-2.12.tar.gz
 - SHA-256: `08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6`
@@ -702,7 +809,7 @@ CONFIG_LIBNL32=y
 CONFIG_TLS=openssl
 CONFIG_SAE=y
 CONFIG_BACKEND=file
-CONFIG_CTRL_IFACE=y
+CONFIG_AP=y
 ```
 
 `/data/confos/wifi/wpa_supplicant.recipe`:
@@ -711,7 +818,7 @@ CONFIG_CTRL_IFACE=y
 name: wpa_supplicant
 version: 2.12
 source: wpa_supplicant-2.12.tar.gz 08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6
-source: wpa_supplicant.config df2494d8dd7bece7bf41ab6e0b74b42d24d78d71de0130e85a8d61605d591265
+source: wpa_supplicant.config a50199b713d9ae45731136fd991d42075dbf017011a9651cf9dd0e5b5494b53f
 needs: libnl openssl
 build:
 cd wpa_supplicant
@@ -733,89 +840,118 @@ install -Dm755 wpa_passphrase $DEST/usr/bin/wpa_passphrase
 `CONFIG_BACKEND=file`
 :   The networks are read from a file.
 
-`CONFIG_CTRL_IFACE=y`
-:   The control interface is compiled in, but it is opened only when the configuration file names it
-    (`ctrl_interface=`). The configuration below does not, so no program can talk to wpa_supplicant while it runs,
-    and in particular none can add or save a network.
+`CONFIG_AP=y`
+:   wpa_supplicant may also be an access point. Only the example needs it, for its second simulated radio; leave it
+    out on your own computer.
 
-`install ...`
-:   Only the program and `wpa_passphrase` are installed; the control program `wpa_cli` is left out.
+No control interface is compiled in (`CONFIG_CTRL_IFACE` is not set), so no program can talk to wpa_supplicant while
+it runs, and the control program `wpa_cli` is not installed: only the program and `wpa_passphrase`.
 
-The line:
+The line of wpa_supplicant needs a second application. A recipe's `needs:` must be installed on the running system
+when the recipe is built, and libnl, a package of your own, is installed only by the application that brings it.
+Applied in the same application as libnl, the build of wpa_supplicant stops (`needed packages not installed: libnl`)
+and nothing changes. So it comes after the restart above.
+
+### The saved networks, and joining
+
+A saved network is a setting, so it is a line. `wpa_passphrase` (once installed) prints a network block for a name
+and a passphrase, with the key derived from it. The file of the example, its version with a control interface, which
+is refused, the access point played by the second radio, and the lines:
 
 ```
-package wpa_supplicant 2.12 wifi/wpa_supplicant.recipe 5781cda6e5cb3db75ed66c3fd704116cb57295e37cb0bfdede9e36bf451c6a3d
-```
-
-It needs a second application. A recipe's `needs:` must be installed on the running system when the recipe is
-built, and libnl, a package of your own, is installed only by the application that brings it. With both lines
-applied at once the build of wpa_supplicant stops, and nothing changes:
-
-```
-root@confos:~# confos apply; echo "exit $?"
-APPLYING 09fdd68632c6b9718c81e0372427e32e325e451e9a728ab401020dba78702b09
-building linux 7.1.8 from /data/confos/work/recipes/linux/linux.recipe
-building libnl 3.12.0 from /data/confos/work/recipes/libnl/libnl.recipe
-building wpa_supplicant 2.12 from /data/confos/work/recipes/wpa_supplicant/wpa_supplicant.recipe
-confos: package wpa_supplicant 2.12: build failed
-confpkg: wpa_supplicant: needed packages not installed: libnl
-
+root@confos:/data/confos# cat wifi/client.conf
+network={
+	ssid="confos-test"
+	key_mgmt=WPA-PSK
+	psk="a test passphrase"
+}
+root@confos:/data/confos# cat wifi/client-ctrl.conf
+ctrl_interface=/run/confos-net/wpa
+network={
+	ssid="confos-test"
+	psk="a test passphrase"
+}
+root@confos:/data/confos# cp declaration.conf try.conf; echo "wifi wlan0 wifi/client-ctrl.conf $(sha256sum wifi/client-ctrl.conf | cut -d" " -f1)" >> try.conf
+root@confos:/data/confos# confos check try.conf; echo "exit $?"; rm try.conf
+confos: try.conf:9: wifi wlan0: wifi/client-ctrl.conf line 1: 'ctrl_interface' is refused (a control interface, a rewrite of the file, or code named by the file)
 exit 1
-```
-
-So apply the line of libnl first, and the line of wpa_supplicant after the restart. The packages already built are
-kept, so the second application builds only what is new.
-
-Contents: `/usr/sbin/wpa_supplicant` and `/usr/bin/wpa_passphrase`.
-
-### dhcpcd-10.5.2
-
-dhcpcd is a DHCP client: it asks the network for an address, a route and the name servers, sets them, and renews
-the address while the computer runs.
-
-- Download: https://github.com/NetworkConfiguration/dhcpcd/releases/download/v10.5.2/dhcpcd-10.5.2.tar.xz
-- SHA-256: `3e476657fdb6eeb38b277da3a48d0ac0113ecce5858ebdcddff2b629faed52b4`
-- Size: 282 KiB
-- Licence: BSD
-- Needs at build time: nothing beyond the build set
-
-`/data/confos/wifi/dhcpcd.recipe`:
-
-```
-name: dhcpcd
-version: 10.5.2
-source: dhcpcd-10.5.2.tar.xz 3e476657fdb6eeb38b277da3a48d0ac0113ecce5858ebdcddff2b629faed52b4
-build:
-./configure --prefix=/usr --sysconfdir=/etc --libexecdir=/usr/lib/dhcpcd --dbdir=/var/lib/dhcpcd \
-            --runstatedir=/run --disable-privsep
-make
-make DESTDIR=$DEST install
-```
-
-`--libexecdir=/usr/lib/dhcpcd`
-:   The folder for the scripts that dhcpcd runs itself (its hooks), inside the image.
-
-`--dbdir=/var/lib/dhcpcd`, `--runstatedir=/run`
-:   Its leases and its running state go to places that are written while the system runs (data, not settings).
-
-`--disable-privsep`
-:   Without the separation of privileges, which needs an account of its own (`_dhcpcd`).
-
-The line:
-
-```
-package dhcpcd 10.5.2 wifi/dhcpcd.recipe 8a82dea8561d045236e8ff8c9fbca2475e213da70965e388ff9a5a34e9cd30dc
-```
-
-Contents: `/usr/sbin/dhcpcd` and its hooks; every file is listed in `/usr/lib/confpkg/dhcpcd.passport`.
-
-### The saved network
-
-A saved network is a setting, so it is a line: a `file` line places the configuration of wpa_supplicant into the
-image, with mode 0600 so that only root can read the key. `wpa_passphrase` prints a network block for a name and a
-passphrase, with the key derived from it (keep the passphrase line out of the file if you like):
-
-```
+root@confos:/data/confos# cat wifi/ap.conf
+network={
+	ssid="confos-test"
+	mode=2
+	frequency=2412
+	key_mgmt=WPA-PSK
+	proto=RSN
+	pairwise=CCMP
+	group=CCMP
+	psk="a test passphrase"
+}
+root@confos:/data/confos# echo "package wpa_supplicant 2.12 wifi/wpa_supplicant.recipe $(sha256sum wifi/wpa_supplicant.recipe | cut -d" " -f1)" >> declaration.conf
+root@confos:/data/confos# echo "wifi wlan0 wifi/client.conf $(sha256sum wifi/client.conf | cut -d" " -f1)" >> declaration.conf
+root@confos:/data/confos# echo "network wlan0 192.168.77.2/24" >> declaration.conf
+root@confos:/data/confos# echo "wifi wlan1 wifi/ap.conf $(sha256sum wifi/ap.conf | cut -d" " -f1)" >> declaration.conf
+root@confos:/data/confos# echo "network wlan1 192.168.77.1/24" >> declaration.conf
+root@confos:/data/confos# tail -5 declaration.conf; confos check
+package wpa_supplicant 2.12 wifi/wpa_supplicant.recipe 8cbc17a58679e19df0f89d9ae02906ba16b4dd6cd7880d5e043a791e4a27fec3
+wifi wlan0 wifi/client.conf d2acdb2ddb6faab40c1335cabb9530eb6afc2e43c03badddbe14d8bd6858518a
+network wlan0 192.168.77.2/24
+wifi wlan1 wifi/ap.conf d3e806566db7b491997686c5bbea082676884b7382571df327dbb1fdf2246a57
+network wlan1 192.168.77.1/24
+OK 10dcb855a3874ed28bf407912e6dad8685feeeb6c363202f7a867e1ef92b33de 82 lines
+root@confos:/data/confos# confos apply
+installed dhcpcd-10.5.2
+installed wpa_supplicant-2.12
+SELECTED 10dcb855a3874ed28bf407912e6dad8685feeeb6c363202f7a867e1ef92b33de; restarting; after the restart `confos status` prints APPLIED 10dcb855a3874ed28bf407912e6dad8685feeeb6c363202f7a867e1ef92b33de
+(serial console of the restart)
+CONFOS READY 10dcb855a3874ed28bf407912e6dad8685feeeb6c363202f7a867e1ef92b33de
+CONFOS BOOT DONE 0.82
+root@confos:~# confos services
+dhcp-eth0 line 169 /usr/sbin/dhcpcd -B -4 eth0
+wifi-wlan0 line 170 /usr/sbin/wpa_supplicant -i wlan0 -c /etc/confos/wifi/wlan0.conf -D nl80211
+wifi-wlan1 line 172 /usr/sbin/wpa_supplicant -i wlan1 -c /etc/confos/wifi/wlan1.conf -D nl80211
+root@confos:~# cat /run/confos-net/wifi-wlan0.log
+Successfully initialized wpa_supplicant
+wlan0: SME: Trying to authenticate with 02:00:00:00:01:00 (SSID='confos-test' freq=2412 MHz)
+wlan0: Trying to associate with 02:00:00:00:01:00 (SSID='confos-test' freq=2412 MHz)
+wlan0: Associated with 02:00:00:00:01:00
+wlan0: CTRL-EVENT-SUBNET-STATUS-UPDATE status=0
+wlan0: WPA: Key negotiation completed with 02:00:00:00:01:00 [PTK=CCMP GTK=CCMP]
+wlan0: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:01:00 completed [id=0 id_str=]
+root@confos:~# cat /run/confos-net/wifi-wlan1.log
+Successfully initialized wpa_supplicant
+wlan1: interface state UNINITIALIZED->ENABLED
+wlan1: AP-ENABLED
+wlan1: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:01:00 completed [id=0 id_str=]
+wlan1: AP-STA-CONNECTED 02:00:00:00:00:00
+wlan1: EAPOL-4WAY-HS-COMPLETED 02:00:00:00:00:00
+root@confos:~# ip -br addr show wlan0
+wlan0            UP             192.168.77.2/24
+root@confos:~# ls -l /etc/confos/wifi/
+total 1
+-rw------- 1 root root  75 Jan  1  2026 wlan0.conf
+-rw------- 1 root root 137 Jan  1  2026 wlan1.conf
+root@confos:~# cat /proc/$(pgrep -f '^/usr/sbin/wpa_supplicant -i wlan0')/attr/current
+confos-net (enforce)
+root@confos:~# ip link set wlan0 down; echo "exit $?"
+RTNETLINK answers: Operation not permitted
+exit 2
+root@confos:~# kill $(pgrep -f '^/usr/sbin/wpa_supplicant -i wlan0'); echo "exit $?"
+bash: line 1: kill: (170) - Permission denied
+exit 1
+root@confos:~# echo "network={}" >> /etc/confos/wifi/wlan0.conf; echo "exit $?"
+bash: line 1: /etc/confos/wifi/wlan0.conf: Read-only file system
+exit 1
+root@confos:~# echo "nameserver 192.0.2.1" > /etc/resolv.conf; echo "exit $?"
+bash: line 1: /etc/resolv.conf: Permission denied
+exit 1
+root@confos:~# ls /run/confos-net/
+dhcpcd
+dhcp-eth0.log
+resolv.conf
+wifi-wlan0.log
+wifi-wlan1.log
+tester@confos:~$ cat /etc/confos/wifi/wlan0.conf
+cat: /etc/confos/wifi/wlan0.conf: Permission denied
 tester@confos:~$ wpa_passphrase example-network "example passphrase"
 network={
 	ssid="example-network"
@@ -824,109 +960,45 @@ network={
 }
 ```
 
-`/data/confos/wifi/wpa_supplicant.conf` of the example:
+The client on `wlan0` found the network, proved its key and completed the WPA2 handshake with the access point on
+`wlan1`; both programs, and the DHCP client, run under `confos-net`. The saved network is in the image, readable only
+by root and writable by nobody; root in a session can neither take the interface down, nor stop the program, nor
+change the saved network or the name servers. To add, change or remove a network, change the file, write its new
+SHA-256 into the line, and apply.
+
+On your own computer there is no access point line: one `wifi` line for the interface of your chip and
+`network IFACE dhcp` for its address, for example
 
 ```
-network={
-	ssid="example-network"
-	psk="example passphrase"
-}
+wifi wlan0 wifi/home.conf SHA256
+network wlan0 dhcp
 ```
 
-and its line:
+### Removing the Wi-Fi lines
 
 ```
-file /etc/confos/user/wpa_supplicant.conf 0600 0:0 98b19741099a3a8ca2b4ca50a3ec6bd1b3c218b19ea315ff2ce674fc5fcacee8 wifi/wpa_supplicant.conf
-```
-
-After the application the saved network is in force, it cannot be changed around the declaration, not even by
-root, and an ordinary account cannot read it:
-
-```
-root@confos:~# ls -l /etc/confos/user/wpa_supplicant.conf
--rw------- 1 root root 62 Jan  1  2026 /etc/confos/user/wpa_supplicant.conf
-root@confos:~# wpa_passphrase example-network "another passphrase" > /etc/confos/user/wpa_supplicant.conf; echo "exit $?"
-bash: line 14: /etc/confos/user/wpa_supplicant.conf: Read-only file system
-exit 1
-root@confos:~# rm -f /etc/confos/user/wpa_supplicant.conf; echo "exit $?"
-rm: cannot remove '/etc/confos/user/wpa_supplicant.conf': Read-only file system
-exit 1
-root@confos:~# sha256sum /etc/confos/user/wpa_supplicant.conf
-98b19741099a3a8ca2b4ca50a3ec6bd1b3c218b19ea315ff2ce674fc5fcacee8  /etc/confos/user/wpa_supplicant.conf
-tester@confos:~$ cat /etc/confos/user/wpa_supplicant.conf
-cat: /etc/confos/user/wpa_supplicant.conf: Permission denied
-```
-
-To add, change or remove a network, change the file, write its new SHA-256 into the line, and apply.
-
-### What 0.81 does not do
-
-The last step is to start the two programs at boot, and a `service` line is the only way ConfOS 0.81 has:
-
-```
-service wifi enabled /usr/sbin/wpa_supplicant -i wlan0 -c /etc/confos/user/wpa_supplicant.conf
-service dhcp enabled /usr/sbin/dhcpcd -B -4 wlan0
-```
-
-**Do not apply these lines on ConfOS 0.81.** A service runs as root but confined exactly like a session, and a
-session has no right to change the network. wpa_supplicant must bring the interface up and drive the chip, and both
-need that right. The kernel refuses it at every start, the program ends, the system starts it again, and the boot
-waits for its services in vain. The serial console of the virtual machine showed, after this application:
-
-```
-audit: type=1400 audit(1795911801.504:3): apparmor="DENIED" operation="capable" class="cap" profile="confos-session" pid=170 comm="wpa_supplicant" capability=12  capname="net_admin"
-(20 such lines, about one a second, each from a new start of the program)
-rc.boot: services
-CONFOS BOOT FAILED: services
-```
-
-The boot stops before the SSH server starts, and `confos status` never prints `APPLIED` (chapter 5 says what this
-means for you).
-
-The same lines with `disabled` instead of `enabled` are recorded and not started:
-
-```
+root@confos:/data/confos# sed -i '/^wifi /d; /^network wlan/d; /^package wpa_supplicant /d' declaration.conf
+root@confos:/data/confos# confos apply
+SELECTED f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74; restarting; after the restart `confos status` prints APPLIED f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74
+(serial console of the restart)
+CONFOS READY f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74
+CONFOS BOOT DONE 0.82
 root@confos:~# confos services
-dhcp disabled - /usr/sbin/dhcpcd -B -4 wlan0
-wifi disabled - /usr/sbin/wpa_supplicant -i wlan0 -c /etc/confos/user/wpa_supplicant.conf
+dhcp-eth0 line 164 /usr/sbin/dhcpcd -B -4 eth0
+root@confos:~# ls /etc/confos/wifi; command -v wpa_supplicant || echo "no wpa_supplicant"
+ls: cannot access '/etc/confos/wifi': No such file or directory
+no wpa_supplicant
 ```
 
-Started by hand, as root (in the same confinement as a service), the programs show what stops them:
-
-```
-root@confos:~# cat /proc/self/attr/current
-confos-session (enforce)
-root@confos:~# wpa_supplicant -i wlan0 -c /etc/confos/user/wpa_supplicant.conf; echo "exit $?"
-Successfully initialized wpa_supplicant
-Could not set interface wlan0 flags (UP): Operation not permitted
-nl80211: Could not set interface 'wlan0' UP
-nl80211: deinit ifname=wlan0 disabled_11b_rates=0
-wlan0: Failed to initialize driver interface
-wlan0: CTRL-EVENT-DSCP-POLICY clear_all
-exit 255
-root@confos:~# dhcpcd -B -4 wlan0; echo "exit $?"
-dhcpcd-10.5.2 starting
-wlan0: if_init_os: Permission denied
-wlan0: interface not found
-dhcpcd exited
-exit 1
-```
-
-The same through `sudo` as `tester`, and dhcpcd on the wired interface `eth0`, end in the same way.
-
-So with 0.81 the programs are built and recorded, the saved network is the law, and nothing can change them around
-the declaration, but the computer does not join the network. What is missing is a line that gives these two
-programs, and only them, the right to change the network: a line for the wireless network and a form of the
-`network` line that asks for an address by DHCP, both started by the boot of ConfOS itself, as the `network` lines
-are now. The address that a DHCP server gives would then be what that line leaves open. Until a release of ConfOS
-has such lines, keep the Wi-Fi lines `disabled`, or leave them out.
+The programs, the saved networks and the package of wpa_supplicant left the computer with their lines; the DHCP
+client of `eth0` stays, because its line stays.
 
 ## 3.7 Bluetooth (waiting for a change of ConfOS)
 
 Bluetooth needs the same kind of preparation: the driver and often a firmware file in your own kernel, and in user
-space the BlueZ programs, which need D-Bus and GLib. A pairing is a setting, so it would be a line. ConfOS 0.81 has
-none of these programs and no line for pairings, and the same right that Wi-Fi lacks would be needed. This section
-will describe it when a release brings it.
+space the BlueZ programs, which need D-Bus and GLib. A pairing is a setting, so it would be a line. ConfOS 0.82 has
+none of these programs and no line for pairings, and the programs would need a right of their own, as the programs of
+Wi-Fi have under `confos-net`. This section will describe it when a release brings it.
 
 ## 3.8 Services and the packet filter
 
@@ -968,8 +1040,35 @@ Error: Operation not permitted (perhaps you must be root?)
 exit 1
 ```
 
-A service must stay up. One that ends at once and is started again and again keeps the boot from finishing; chapter 5
-has the warning.
+A service must stay up. Since ConfOS 0.82 one that cannot is reported, and the computer stays reachable: the SSH
+server starts before the boot waits for the services, and after 20 seconds the boot names every enabled service that
+has no process and goes on. A service that ends at once (performed on 0.82):
+
+```
+root@confos:/data/confos# echo "service broken enabled /usr/bin/false" >> declaration.conf
+root@confos:/data/confos# confos apply
+SELECTED b43807035dc696242e3aeeaa02617f816a89b9e824cb11041033853aa06e497f; restarting; after the restart `confos status` prints APPLIED b43807035dc696242e3aeeaa02617f816a89b9e824cb11041033853aa06e497f
+(serial console of the restart)
+rc.boot: service broken does not stay up (log: /var/log/confos/broken.log)
+CONFOS SERVICE FAILED broken
+CONFOS READY b43807035dc696242e3aeeaa02617f816a89b9e824cb11041033853aa06e497f
+root@confos:~# confos status
+APPLIED b43807035dc696242e3aeeaa02617f816a89b9e824cb11041033853aa06e497f
+root@confos:~# confos services
+broken enabled - /usr/bin/false
+root@confos:~# cat /run/confos-services-failed
+broken
+root@confos:/data/confos# sed -i '/^service broken /d' declaration.conf
+root@confos:/data/confos# confos apply
+SELECTED b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9; restarting; after the restart `confos status` prints APPLIED b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9
+(serial console of the restart)
+CONFOS READY b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9
+CONFOS BOOT DONE 0.82
+```
+
+The boot reported the service and finished; `confos status` printed `APPLIED`, and the supervisor went on starting
+the program again, so its line is what to correct. Removing the line and applying ended it. (On 0.81 such a service
+stopped the boot before the SSH server, and the computer could not be reached.)
 
 # 4. Your own work in an opened folder
 
@@ -1207,41 +1306,74 @@ on the search path (`PATH` is `/usr/bin:/usr/sbin` in a login shell), so call su
 
 `confos check` and `confos apply` refuse a declaration they cannot apply, and the declaration in force does not
 change: the computer stays as it was, and `confos status` keeps the old identity. Examples are in sections 2.2 (a
-recipe without its checksum), 3.6 (a recipe whose library is not yet installed) and 8.3.
+recipe without its checksum), 3.6 (a saved network with a control interface) and 8.3.
 
-**In ConfOS 0.81 `confos check` does not check `file` lines.** A `file` line with a path outside the allowed places
-or with a wrong checksum passes `confos check`; `confos apply` refuses it before it changes anything:
+Since ConfOS 0.82 `confos check` checks every line as `confos apply` does before it builds, the targets and
+checksums of `file` lines included, so an `OK` means that nothing in the lines themselves stops the application.
+What only a build can show, a recipe that fails, `confos apply` finds; and what that application built before it
+failed leaves the system partition again, so that `APPLIED` stays true. Performed on 0.82, with a copy of the
+declaration, a script `mine/hello.sh`, and a recipe `mine/broken.recipe` whose build fails on purpose after the
+package `greeting` of chapter 2 has been built:
 
 ```
-root@workbench:/data/confos# cp declaration.conf try.conf
-root@workbench:/data/confos# echo "file /etc/hosts 0644 0000000000000000000000000000000000000000000000000000000000000000 mine/hello.sh" >> try.conf
-root@workbench:/data/confos# confos check try.conf; echo "exit $?"
-OK 080abad89cde2a965b410431d9fea61a5939ea8a940560a06c0c9dd8559fcb23 85 lines
-exit 0
-root@workbench:/data/confos# confos apply try.conf; echo "exit $?"
-APPLYING 080abad89cde2a965b410431d9fea61a5939ea8a940560a06c0c9dd8559fcb23
-confos: file targets must be in /home, /usr/local, /etc/confos/user or /etc/sudoers.d
+root@confos:/data/confos# printf "echo hello\n" > mine/hello.sh
+root@confos:/data/confos# cp declaration.conf try.conf
+root@confos:/data/confos# echo "file /etc/hosts 0644 $(sha256sum mine/hello.sh | cut -d" " -f1) mine/hello.sh" >> try.conf
+root@confos:/data/confos# confos check try.conf; echo "exit $?"
+confos: try.conf:7: file /etc/hosts: file targets must be in /home, /usr/local, /etc/confos/user or /etc/sudoers.d
 exit 1
+root@confos:/data/confos# cp declaration.conf try.conf
+root@confos:/data/confos# echo "file /usr/local/bin/hello.sh 0755 0000000000000000000000000000000000000000000000000000000000000000 mine/hello.sh" >> try.conf
+root@confos:/data/confos# confos check try.conf; echo "exit $?"
+confos: try.conf:7: file /usr/local/bin/hello.sh: checksum mismatch: mine/hello.sh has sha256 5dbad7dd0b9b122dcd9956884390f4aac4738caba8ff53498a7ab6718b176c30, the line names 0000000000000000000000000000000000000000000000000000000000000000
+exit 1
+root@confos:/data/confos# printf "name: broken\nversion: 1.0\nbuild:\necho this build fails on purpose\nfalse\n" > mine/broken.recipe
+root@confos:/data/confos# cp declaration.conf try.conf
+root@confos:/data/confos# echo "package greeting 1.0 examples/greeting.recipe $(sha256sum examples/greeting.recipe | cut -d" " -f1)" >> try.conf
+root@confos:/data/confos# echo "package broken 1.0 mine/broken.recipe $(sha256sum mine/broken.recipe | cut -d" " -f1)" >> try.conf
+root@confos:/data/confos# ls /system/packages | wc -l
+63
+root@confos:/data/confos# confos apply try.conf; echo "exit $?"
+APPLYING e2b478d338fe645ed5987c7d6aff65d1bdf321725830723b77bd4cdd8943d47e
+building greeting 1.0 from /data/confos/work/recipes/greeting/greeting.recipe
+building broken 1.0 from /data/confos/work/recipes/broken/broken.recipe
+confos: the build log broken-1.0.log is kept as /data/confos/logs/broken-1.0.log
+confos: the build log greeting-1.0.log is kept as /data/confos/logs/greeting-1.0.log
+removing /system/packages/broken-1.0.log (no line of the declaration in force brings it)
+removing /system/packages/greeting-1.0.confpkg (no line of the declaration in force brings it)
+removing /system/packages/greeting-1.0.log (no line of the declaration in force brings it)
+confos: the application failed; 3 files it left on /system removed
+confos: package broken 1.0: build failed
+confpkg: broken: build failed, see /system/packages/broken-1.0.log
+
+exit 1
+root@confos:/data/confos# ls /system/packages | wc -l; confos status
+63
+APPLIED b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9
+root@confos:/data/confos# ls /data/confos/logs; tail -2 /data/confos/logs/broken-1.0.log
+broken-1.0.log
+greeting-1.0.log
++ false
+confpkg: FAILED with status 1 after 0 s
+root@confos:/data/confos# rm try.conf
 ```
 
-(With an allowed path and a wrong checksum the message is `confos: file /usr/local/bin/x.sh: checksum mismatch`.)
-So an `OK` from `confos check` is not yet a promise that the application will succeed.
-
-A failed build has one more trace: the packages that were built before the failure stay in the store
-(`/system/packages`) until the next successful start, although no line in force names them, and `confos status`
-prints `APPLIED` meanwhile. This was observed after the failed application of section 3.6.
+The store holds the 63 packages it held before; the build logs of the failed application are kept in
+`/data/confos/logs/` (the last line of `confpkg` still names the place where the log was written during the build).
+In ConfOS 0.81 `confos check` printed `OK` for both `file` lines, and the packages built before a failure stayed in
+the store until the next successful start.
 
 ## 5.4 Two warnings
 
-**A service that cannot stay up stops the boot before the SSH server.** The boot waits until every `enabled` service
-runs. A service that ends at once, again and again, makes the boot fail at its services (`CONFOS BOOT FAILED:
-services` on the serial console, section 3.6), and the SSH server, which is started after the services, never
-starts. `confos status` never prints `APPLIED`. The computer then cannot be reached over the network.
+**Try a service by hand before you write its line.** A service that cannot stay up no longer stops the boot (section
+3.8), but it is started again and again until its line is corrected. Run the program first in a session, where it is
+confined in the same way as a service.
 
-**Keep a `password` line for the console.** In that situation the console is the only way into the computer, and the
-console accepts only accounts with a `password` line (section 3.1). The generation before the failed one is still on
-the disk, but ConfOS 0.81 has no menu to start it. Before you apply a new `service` line, make sure you can log in on
-the console; better, try the program by hand first, in a session, where it is confined in the same way as a service.
+**Keep a `password` line for the console.** If the network of the computer fails, for example after a change of a
+`network` or `wifi` line, the console is the only way into the computer, and the console accepts only accounts with
+a `password` line (section 3.1). The generation before the one in force has already been removed when the new one has
+started, and ConfOS has no menu to start an earlier one: the way back is a corrected declaration, applied from the
+console.
 
 # 6. Updating ConfOS
 
@@ -1253,7 +1385,9 @@ line names the new release, with its tree beside the declaration, and the `packa
 `confos apply` builds what the store lacks with the tools of the release in force, writes a new generation (kernel,
 initramfs, root) and restarts into it. There is no update command, and nothing is updated that no line names.
 
-The example in this chapter goes from 0.81 to 0.81.1 and back. 0.81.1 is not a release for use: it is an update
+The example in this chapter was performed on 0.81 and goes from 0.81 to 0.81.1 and back. On 0.82 the commands are
+the same with the numbers of its update states, 0.82.1 (tzdata 2026f) and 0.82.2 (iana-etc 20261119); that cycle,
+0.82 to 0.82.1 to 0.82.2 and back to 0.82, was observed in the checks of release 0.82. 0.81.1 is not a release for use: it is an update
 state made for the checks of ConfOS, a tag in the ConfOS repository that changes one thing, tzdata 2026c to 2026f,
 and with it the packages base-files and confos, which carry the release number.
 
@@ -1488,23 +1622,24 @@ exit 126
 nano reads settings of its own from `~/.nanorc`, where a person may name programs for spelling, checking or
 formatting. Those programs are files of the image, and whatever they are asked to run is checked in the same way.
 
-## 7.2 Wi-Fi, as far as 0.81 allows
+## 7.2 Wi-Fi
 
-The order of the steps, all of them performed in section 3.6:
+The order of the steps, all of them performed in section 3.6 on ConfOS 0.82:
 
 1. A kernel of your own with the driver and the firmware of your chip (`package linux 7.1.8 kernel/linux.recipe
-   SHA256`), applied together with the line of libnl, the line of dhcpcd and the `file` line of the saved network.
-   After the restart the interface of the chip is there (`ip -br link`), the saved network is in force and
-   unchangeable, and `wpa_passphrase` works.
-2. The line of wpa_supplicant, applied after the restart, because it needs libnl installed.
-3. The two `service` lines, `disabled`: recorded, visible in `confos services`, not started.
+   SHA256`), applied together with the lines of libnl and dhcpcd and, if your network gives addresses by DHCP,
+   `network IFACE dhcp`. After the restart the interface of the chip is there (`ip -br link`).
+2. The line of wpa_supplicant, the `wifi` line of the interface with its saved networks, and the `network` line of
+   the interface (`network wlan0 dhcp` on a real network), applied after the restart, because wpa_supplicant needs
+   libnl installed.
+3. After that restart the computer joins the network by itself at every start: `confos services` shows the programs
+   with the state `line`, and their output is in `/run/confos-net/`.
 
-The last step, joining the network, is not possible with 0.81 (section 3.6, "What 0.81 does not do"). The radio
-itself was not tried: a virtual machine has none.
+The radio of a real computer was not tried: a virtual machine has none, and the example used two simulated radios.
 
 ## 7.3 Graphics
 
-ConfOS boots into a terminal; it has no desktop. What 0.81 has on the screen was observed in the virtual machine
+ConfOS boots into a terminal; it has no desktop. What 0.81 has on the screen (0.82 has the same) was observed in the virtual machine
 (QEMU's standard graphics card):
 
 ```
@@ -1554,7 +1689,7 @@ exit 1
 ```
 
 A graphical program would need recipes of your own for all of that (libdrm, Mesa, a display server and their
-libraries), and access to the device for the account that runs it. None of this was tried on 0.81, and this book
+libraries), and access to the device for the account that runs it. None of this was tried on 0.81 or 0.82, and this book
 does not show it.
 
 # 8. Reference
@@ -1610,7 +1745,7 @@ The words in capitals are filled in by you; words in brackets may be left out.
 :   A zone of tzdata (default `Etc/UTC`).
 
 `setting locale NAME`
-:   `C.UTF-8` (default), `en_US.UTF-8`, `C` or `POSIX`. In 0.81 it does not reach the sessions (section 3.3).
+:   `C.UTF-8` (default), `en_US.UTF-8`, `C` or `POSIX`: the `LANG` of every session and service (section 3.3).
 
 `setting sysctl:KEY VALUE`
 :   A kernel parameter, set at every start.
@@ -1618,9 +1753,21 @@ The words in capitals are filled in by you; words in brackets may be left out.
 `network IFACE ADDRESS/PREFIX [GATEWAY]`
 :   A fixed address; `IFACE` may be `auto`, the first interface.
 
+`network IFACE dhcp`
+:   An address, a default route and name servers asked from the network; the boot starts `/usr/sbin/dhcpcd -B -4
+    IFACE` (a package of your own) under the profile `confos-net`; `/etc/resolv.conf` is a link to
+    `/run/confos-net/resolv.conf` (section 3.6).
+
+`wifi IFACE FILE SHA256`
+:   The saved wireless networks of `IFACE`: a configuration of wpa_supplicant beside the declaration, pinned by its
+    SHA-256, written into the image as `/etc/confos/wifi/IFACE.conf`; the boot starts `/usr/sbin/wpa_supplicant`
+    (a package of your own) for it under `confos-net`. A file with a control interface, `update_config`, or modules
+    and engines is refused (section 3.6).
+
 `service NAME enabled|disabled /PATH/PROGRAM [ARG...]`
 :   A program started at boot and started again when it ends, as root, confined like a session; output in
-    `/var/log/confos/NAME.log`.
+    `/var/log/confos/NAME.log`. One that does not stay up is reported (`CONFOS SERVICE FAILED NAME`) and does not
+    stop the boot (section 3.8).
 
 `rule NAME 'add rule inet confos input ...'`
 :   One statement of nftables for the input chain of the table `inet confos`, without `;`, braces or includes.
@@ -1669,11 +1816,11 @@ root@workbench:~# confos show | grep -v '^#' | awk 'NF {print $1}' | sort | uniq
 
 | command | who | what it does |
 |---|---|---|
-| `confos check [FILE]` | anyone | checks the candidate (or `FILE`) and prints `OK IDENTITY N lines`; changes nothing |
-| `confos apply [FILE]` | root | builds what the store lacks, makes the new generation, restarts; on an error prints `confos: REASON`, exits 1, and changes nothing |
+| `confos check [FILE]` | anyone | checks the candidate (or `FILE`) as `confos apply` does before it builds and prints `OK IDENTITY N lines`; changes nothing |
+| `confos apply [FILE]` | root | builds what the store lacks, makes the new generation, restarts; on an error prints `confos: REASON`, exits 1, removes again what it built, keeps the build logs in `/data/confos/logs/`, and changes nothing else |
 | `confos status` | anyone | `APPLIED IDENTITY` when the declaration in force has finished starting, otherwise `NOT-READY` |
 | `confos show` | anyone | every file of the declaration in force |
-| `confos services` | anyone | each `service` line: name, state, process number or `-`, command |
+| `confos services` | anyone | each `service` line: name, state, process number or `-`, command; then each program of a `wifi` or `network IFACE dhcp` line, with the state `line` |
 | `confos rules` | anyone | the packet filter in force |
 
 ## 8.3 Messages of confos check
@@ -1691,7 +1838,8 @@ confos: try.conf:16: unknown line kind or wrong number of fields: install nano
 exit 1
 ```
 
-A recipe line without its checksum: section 2.2. A `file` line is checked only by `confos apply`: section 5.3.
+A recipe line without its checksum: section 2.2. A `file` line with a target outside its places or a wrong checksum
+(refused by `confos check` since 0.82): section 5.3. A saved network with a control interface: section 3.6.
 
 ## 8.4 Where things are
 
@@ -1703,6 +1851,10 @@ A recipe line without its checksum: section 2.2. A `file` line is checked only b
 | `/system/trees/RELEASE/` | the tree of the release in force, after an update (`/system/tree` before the first) |
 | `/usr/lib/confpkg/NAME.passport` | the passport of each installed package |
 | `/var/log/confos/NAME.log` | the output of a service |
+| `/run/confos-services-failed` | the services that did not stay up at the last start |
+| `/etc/confos/wifi/IFACE.conf` | the saved networks of a `wifi` line (root only, read-only) |
+| `/run/confos-net/` | the output of the programs of `wifi` and `dhcp` lines, the state of the DHCP client, the name servers |
+| `/data/confos/logs/` | the build logs of a failed application |
 | `/home/`, `/root/`, `/data/`, `/tmp/`, `/var/` | data: writable, nothing in them runs, except in an opened folder |
 
 ## 8.5 The format of a recipe

@@ -50,10 +50,14 @@ firmware file is therefore built into the kernel image (`CONFIG_EXTRA_FIRMWARE`)
 |---|---|---|---|
 | firmware | `brcm/brcmfmac43602-pcie.bin` | the linux-firmware repository (kernel.org), one file | built into the kernel image; licence: Broadcom's redistributable firmware licence |
 | kernel interface | cfg80211, nl80211 | kernel | already in the kernel source |
-| authentication (WPA2/WPA3-personal) | wpa_supplicant 2.11 | w1.fi | needs openssl (in the base) and libnl |
-| netlink library | libnl 3.x | github.com/thom311/libnl | for wpa_supplicant's nl80211 driver |
-| addresses by DHCP | dhcpcd 10.x | github.com/NetworkConfiguration/dhcpcd | the virtual machine uses a fixed address; a Wi-Fi network needs DHCP |
-| saved networks | lines of the declaration rendered to `wpa_supplicant.conf` by `confos apply` | ours | saved networks are settings (Section 5.3) |
+| authentication (WPA2/WPA3-personal) | wpa_supplicant 2.12 | w1.fi | needs openssl (in the base) and libnl; a recipe beside the declaration (book 2) |
+| netlink library | libnl 3.12.0 | github.com/thom311/libnl | for wpa_supplicant's nl80211 driver; a recipe beside the declaration |
+| addresses by DHCP | dhcpcd 10.5.2 | github.com/NetworkConfiguration/dhcpcd | a recipe beside the declaration, its state below `/run/confos-net`; started by a line `network IFACE dhcp` (since 0.82) |
+| saved networks | the line `wifi IFACE FILE SHA256` (since 0.82): the file is the `wpa_supplicant` configuration, written into the image | ours | saved networks are settings (Section 5.3); the boot starts wpa_supplicant under the profile `confos-net` (`INTERFACE.md` section 5a) |
+
+Observed on 0.82 in a virtual machine with two simulated radios (`CONFIG_MAC80211_HWSIM=y` in a kernel of one's
+own): a WPA2 network between `wlan1` (wpa_supplicant as an access point) and `wlan0` (client), started by two
+`wifi` lines; the real radio of this laptop has not been tried.
 
 Not needed: NetworkManager, iwd (iwd needs D-Bus), wireless-tools.
 

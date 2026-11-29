@@ -29,7 +29,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "0.81"
+VERSION = "0.82"
 EPOCH = 1767225600
 os.environ.clear()
 os.environ.update(PATH="/usr/bin:/usr/sbin", LC_ALL="C.UTF-8", HOME="/root")
@@ -60,7 +60,17 @@ def confpkg():
 # ------------------------------------------------------------------ the declaration
 ARITY = {"base": (2, 4), "include": (2, 2), "package": (3, 5), "account": (7, 7), "group": (3, 3),
          "authorized-key": (4, 4), "password": (3, 3), "file": (5, 6), "compile": (5, 99),
-         "setting": (3, 3), "network": (3, 4), "service": (4, 99), "rule": (3, 3), "open": (2, 2)}
+         "setting": (3, 3), "network": (3, 4), "service": (4, 99), "rule": (3, 3), "open": (2, 2),
+         "wifi": (4, 4)}
+# Keys of a wpa_supplicant configuration that a wifi line refuses: a control interface (a tool
+# could add or save a network past the line), a rewrite of the file, and modules or engines that
+# would load code named in the file.
+WIFI_REFUSED = ("ctrl_interface", "ctrl_interface_group", "update_config", "pkcs11_engine_path",
+                "pkcs11_module_path", "opensc_engine_path", "load_dynamic_eap", "engine", "engine_id",
+                "engine2", "engine2_id")
+NET_RUN = "/run/confos-net"     # the only place the programs of wifi and dhcp lines may write
+WPA_SUPPLICANT = "/usr/sbin/wpa_supplicant"
+DHCP_CLIENT = "/usr/sbin/dhcpcd"
 
 
 class Declaration:
@@ -132,7 +142,7 @@ class Declaration:
         """For `confos apply`: a release folder brought beside the declaration (a place a session
         may write) is copied into DEST (a place no session may write), and the checksum and the
         release are checked on the copy, which is then the tree that is used. The decision and
-        the use are about the same bytes (lead notice 6)."""
+        the use are about the same bytes."""
         b = self.kind("base")[0]
         if len(b) != 4:
             return
@@ -171,10 +181,24 @@ class Declaration:
             if not re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", r[1]) or not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+_~-]*", r[2]):
                 raise ValueError(f"invalid package name or version: {r[1]} {r[2]}")
             if len(r) > 3:
-                # a recipe beside the declaration is pinned by the SHA-256 of its bytes (lead notice 13)
+                # a recipe beside the declaration is pinned by the SHA-256 of its bytes
                 recipe_sum(self, r, f"{rel}:{n}")
         self.hostname()
         self.accounts()
+        # the lines that name an input beside the declaration are checked here, as apply checks
+        # them, so that `confos check` accepts only what `confos apply` accepts
+        for rel, n, r in self.rows:
+            try:
+                if r[0] == "file":
+                    file_line(self, r)
+                elif r[0] == "compile":
+                    compile_line(self, r)
+                elif r[0] == "network":
+                    network_line(r)
+                elif r[0] == "wifi":
+                    wifi_line(self, r)
+            except ValueError as e:
+                raise ValueError(f"{rel}:{n}: {e}")
         for r in self.kind("open"):
             p = Path(r[1])
             if not p.is_absolute() or ".." in p.parts or len(p.parts) < 2 or r[1] != os.path.normpath(r[1]):
@@ -408,13 +432,14 @@ def resolve_packages(decl, store, tree, sources, work, log):
         origin, data = recipe_for(name, version, decl, tree, r)
         want = hashlib.sha256(data).hexdigest()
         # the bytes that were checked are the bytes that are built: a copy in the work folder
-        # (no session may write there), under the recipe's own file name (lead notice 6)
+        # (no session may write there), under the recipe's own file name
         recipe = Path(work) / "recipes" / name / origin.name
         recipe.parent.mkdir(parents=True, exist_ok=True)
         recipe.write_bytes(data)
         pkg = Path(store) / f"{name}-{version}.confpkg"
         if pkg.is_file():
-            _, text = cp.open_package(str(pkg))
+            tf, text = cp.open_package(str(pkg))
+            tf.close()   # closed now: a package removed after a failure must not stay open
             if f"\nrecipe {recipe.name} sha256 {want}\n" in text:
                 out.append(pkg)
                 continue
@@ -434,11 +459,113 @@ def resolve_packages(decl, store, tree, sources, work, log):
                              capture_output=True, text=True)
         if res.returncode != 0:
             raise RuntimeError(f"package {name} {version}: build failed\n{res.stderr[-2000:]}")
-        _, text = cp.open_package(str(pkg))
+        tf, text = cp.open_package(str(pkg))
+        tf.close()   # closed now: a package removed after a failure must not stay open
         if f"\nrecipe {recipe.name} sha256 {want}\n" not in text:
             raise RuntimeError(f"package {name} {version}: the package built is not of the recipe checked")
         out.append(pkg)
     return out
+
+
+def input_bytes(decl, source, what):
+    path = decl.input(source)
+    if not path.is_file():
+        raise ValueError(f"{what}: no file {source} beside the declaration")
+    return path.read_bytes()
+
+
+def file_line(decl, r):
+    """A line 'file PATH MODE [UID:GID] SHA256 SOURCE': its target, mode, owner and the bytes of
+    its source, checked against the sum. Used by the check of the declaration and by render."""
+    path, mode, checksum, source = r[1], r[2], r[-2], r[-1]
+    if len(r) == 6 and not re.fullmatch(r"[0-9]+:[0-9]+", r[3]):
+        raise ValueError(f"file {path}: owner needs UID:GID")
+    owner = tuple(map(int, r[3].split(":"))) if len(r) == 6 else (0, 0)
+    if not re.fullmatch(r"0?[0-7]{3,4}", mode):
+        raise ValueError(f"file {path}: mode must be octal, for example 0644")
+    if not path.startswith("/") or ".." in Path(path).parts:
+        raise ValueError(f"file {path}: invalid path")
+    sudo = path.startswith("/etc/sudoers.d/")
+    if not path.startswith(("/home/", "/usr/local/", "/etc/confos/user/")) and not sudo:
+        raise ValueError(f"file {path}: file targets must be in /home, /usr/local, /etc/confos/user or /etc/sudoers.d")
+    if sudo and (not re.fullmatch(r"/etc/sudoers\.d/[A-Za-z0-9_-]+", path) or int(mode, 8) != 0o440 or owner != (0, 0)):
+        raise ValueError(f"file {path}: a sudo rule needs a plain name, mode 0440 and owner 0:0")
+    if path.startswith("/home/") and len(Path(path).parts) < 4:
+        raise ValueError(f"file {path}: a home file must be below an account home")
+    data = input_bytes(decl, source, f"file {path}")
+    got = hashlib.sha256(data).hexdigest()
+    if got != checksum:
+        raise ValueError(f"file {path}: checksum mismatch: {source} has sha256 {got}, the line names {checksum}")
+    if sudo and re.search(rb"(?m)^\s*[@#]include", data):
+        raise ValueError(f"file {path}: a sudo rule may not include other files")
+    return path, int(mode, 8), owner, data
+
+
+def compile_line(decl, r):
+    """A line 'compile PATH MODE SHA256 SOURCE [FLAG...]': target, flags and the checked source."""
+    path, mode, checksum, source, flags = r[1], r[2], r[3], r[4], r[5:]
+    if not path.startswith(("/usr/local/", "/home/")) or ".." in Path(path).parts:
+        raise ValueError(f"compile {path}: target must be in /usr/local or /home")
+    if not re.fullmatch(r"0?[0-7]{3,4}", mode):
+        raise ValueError(f"compile {path}: mode must be octal, for example 0755")
+    if not all(re.fullmatch(r"-O[0-3s]?|-std=(c|gnu)(89|99|11|17|23)|-W(all|extra|error)|-pedantic", f) for f in flags):
+        raise ValueError(f"compile {path}: unsupported flag")
+    data = input_bytes(decl, source, f"compile {path}")
+    got = hashlib.sha256(data).hexdigest()
+    if got != checksum:
+        raise ValueError(f"compile {path}: checksum mismatch: {source} has sha256 {got}, the line names {checksum}")
+    return path, int(mode, 8), flags, data
+
+
+def network_line(r):
+    """'network IFACE ADDRESS/PREFIX [GATEWAY]' or 'network IFACE dhcp'."""
+    n = r[1:]
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", n[0]):
+        raise ValueError(f"network {' '.join(n)}: invalid interface name")
+    if n[1] == "dhcp":
+        if len(n) != 2:
+            raise ValueError(f"network {' '.join(n)}: 'network IFACE dhcp' takes no gateway (DHCP gives it)")
+        return n
+    if not re.fullmatch(r"[0-9a-fA-F.:]+/[0-9]+", n[1]) or (len(n) == 3 and not re.fullmatch(r"[0-9a-fA-F.:]+", n[2])):
+        raise ValueError(f"network {' '.join(n)}: needs INTERFACE ADDRESS/PREFIX [GATEWAY] or INTERFACE dhcp")
+    return n
+
+
+def wifi_line(decl, r):
+    """'wifi IFACE FILE SHA256': the saved networks of IFACE, a wpa_supplicant configuration beside
+    the declaration pinned by its SHA-256, without a control interface, a rewrite of itself, or
+    modules and engines. Returns the bytes."""
+    _, iface, source, checksum = r
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", iface) or iface == "auto":
+        raise ValueError(f"wifi {iface}: needs the name of a wireless interface (for example wlan0)")
+    if not re.fullmatch(r"[0-9a-f]{64}", checksum):
+        raise ValueError(f"wifi {iface}: invalid sha256 {checksum}")
+    data = input_bytes(decl, source, f"wifi {iface}")
+    got = hashlib.sha256(data).hexdigest()
+    if got != checksum:
+        raise ValueError(f"wifi {iface}: checksum mismatch: {source} has sha256 {got}, the line names {checksum}")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError(f"wifi {iface}: {source} is not UTF-8 text")
+    for n, line in enumerate(text.splitlines(), 1):
+        key = line.strip().split("=", 1)[0].strip()
+        if key in WIFI_REFUSED:
+            raise ValueError(f"wifi {iface}: {source} line {n}: '{key}' is refused (a control interface, a "
+                             f"rewrite of the file, or code named by the file)")
+    return data
+
+
+def net_programs(decl):
+    """What the boot starts for the wifi and 'network IFACE dhcp' lines, under the profile confos-net:
+    name -> argv ('auto' is resolved when the boot starts them)."""
+    progs = {}
+    for r in decl.kind("wifi"):
+        progs[f"wifi-{r[1]}"] = [WPA_SUPPLICANT, "-i", r[1], "-c", f"/etc/confos/wifi/{r[1]}.conf", "-D", "nl80211"]
+    for r in decl.kind("network"):
+        if r[2] == "dhcp":
+            progs[f"dhcp-{r[1]}"] = [DHCP_CLIENT, "-B", "-4", r[1]]
+    return progs
 
 
 def render(decl, root):
@@ -480,11 +607,22 @@ def render(decl, root):
         put(root, "/etc/timezone", "Etc/UTC\n")
     put(root, "/etc/locale.conf", f"LANG={settings.get('LANG', 'C.UTF-8')}\n")
     put(root, "/etc/confos/sysctls.json", json.dumps(sysctls, sort_keys=True) + "\n")
-    nets = [r[1:] for r in decl.kind("network")]
-    for n in nets:
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+", n[0]) or not re.fullmatch(r"[0-9a-fA-F.:]+/[0-9]+", n[1]):
-            raise ValueError(f"network {' '.join(n)}: needs INTERFACE ADDRESS/PREFIX [GATEWAY]")
+    nets = [network_line(r) for r in decl.kind("network")]
     put(root, "/etc/network.conf", "".join(" ".join(n) + "\n" for n in nets))
+    # wireless networks and DHCP: the saved networks in the image (read-only, root only), the
+    # programs the boot starts for them, and the name servers in a link into /run that only
+    # the DHCP client writes
+    for r in decl.kind("wifi"):
+        put(root, f"/etc/confos/wifi/{r[1]}.conf", wifi_line(decl, r), 0o600)
+    progs = net_programs(decl)
+    for name, argv in progs.items():
+        if not (root / argv[0].lstrip("/")).is_file():
+            raise ValueError(f"{'wifi' if name.startswith('wifi-') else 'network'} {name.split('-', 1)[1]}: needs "
+                             f"{argv[0]}, which no package line of the declaration brings")
+    put(root, "/etc/confos/net.json", json.dumps(progs, sort_keys=True) + "\n")
+    if any(n[1] == "dhcp" for n in nets):
+        (root / "etc/resolv.conf").unlink(missing_ok=True)
+        os.symlink(f"{NET_RUN}/resolv.conf", root / "etc/resolv.conf")
     # keys: the SSH server reads them only from /etc/dropbear/authorized_keys/<account>
     keys = {}
     for r in decl.kind("authorized-key"):
@@ -516,41 +654,17 @@ def render(decl, root):
     put(root, "/etc/confos/open.json", json.dumps(opened) + "\n")
     managed = set()
     for r in decl.kind("file"):
-        path, mode, checksum, source = r[1], r[2], r[-2], r[-1]
-        owner = tuple(map(int, r[3].split(":"))) if len(r) == 6 else (0, 0)
-        if len(r) == 6 and not re.fullmatch(r"[0-9]+:[0-9]+", r[3]):
-            raise ValueError(f"file {path}: owner needs UID:GID")
-        if not path.startswith("/") or ".." in Path(path).parts:
-            raise ValueError(f"file {path}: invalid path")
-        sudo = path.startswith("/etc/sudoers.d/")
-        if not path.startswith(("/home/", "/usr/local/", "/etc/confos/user/")) and not sudo:
-            raise ValueError("file targets must be in /home, /usr/local, /etc/confos/user or /etc/sudoers.d")
-        if sudo and (not re.fullmatch(r"/etc/sudoers\.d/[A-Za-z0-9_-]+", path) or int(mode, 8) != 0o440 or owner != (0, 0)):
-            raise ValueError("a sudo rule needs a plain name, mode 0440 and owner 0:0")
-        if path.startswith("/home/") and len(Path(path).parts) < 4:
-            raise ValueError("a home file must be below an account home")
-        data = decl.input(source).read_bytes()
-        if hashlib.sha256(data).hexdigest() != checksum:
-            raise ValueError(f"file {path}: checksum mismatch")
-        if sudo and re.search(rb"(?m)^\s*[@#]include", data):
-            raise ValueError("a sudo rule may not include other files")
-        put(root, path, data, int(mode, 8), owner)
+        path, mode, owner, data = file_line(decl, r)
+        put(root, path, data, mode, owner)
         managed.add(path)
     for r in decl.kind("compile"):
-        path, mode, checksum, source, flags = r[1], r[2], r[3], r[4], r[5:]
-        if not path.startswith(("/usr/local/", "/home/")) or ".." in Path(path).parts:
-            raise ValueError(f"compile {path}: target must be in /usr/local or /home")
-        if not all(re.fullmatch(r"-O[0-3s]?|-std=(c|gnu)(89|99|11|17|23)|-W(all|extra|error)|-pedantic", f) for f in flags):
-            raise ValueError(f"compile {path}: unsupported flag")
-        data = decl.input(source).read_bytes()
-        if hashlib.sha256(data).hexdigest() != checksum:
-            raise ValueError(f"compile {path}: checksum mismatch")
+        path, mode, flags, data = compile_line(decl, r)
         dest = root / path.lstrip("/")
         dest.parent.mkdir(parents=True, exist_ok=True)
         res = subprocess.run(["gcc", *flags, "-x", "c", "-", "-o", str(dest)], input=data, capture_output=True)
         if res.returncode != 0:
             raise ValueError(f"compile {path}: {res.stderr.decode()[-500:]}")
-        dest.chmod(int(mode, 8))
+        dest.chmod(mode)
         managed.add(path)
     for user, f in accounts.items():
         home = f[5]
@@ -628,11 +742,43 @@ profile confos-session flags=(attach_disconnected,mediate_deleted) {
             if '"' in path or "\n" in path:
                 raise ValueError("unsupported executable path name")
             exes.add(path)
+    net = f"""
+# The programs that the boot starts for the wifi and 'network IFACE dhcp' lines: they may change
+# the network (net_admin, net_raw), run only files of the image, and write only below {NET_RUN}.
+# No session can enter this profile, signal or trace its processes, or write where they write.
+profile confos-net flags=(attach_disconnected,mediate_deleted) {{
+  capability net_admin,
+  capability net_raw,
+  capability net_bind_service,
+  network,
+  unix,
+  signal (send, receive) peer=confos-net,
+  signal (receive) peer=unconfined,
+  / r,
+  /etc/** r,
+  /usr/** mr,
+  /lib/** mr,
+  /lib64/** mr,
+  /proc/** r,
+  /proc/sys/net/** rw,
+  owner /proc/*/fd/** rw,
+  /sys/** r,
+  /dev/null rw,
+  /dev/zero r,
+  /dev/random r,
+  /dev/urandom r,
+  /dev/rfkill r,
+  deny /dev/tty rw,   # the hook scripts of a DHCP client try it; they have no terminal
+  {NET_RUN}/ r,
+  {NET_RUN}/** rwk,
+"""
     for path in sorted(exes):
         esc = "".join("\\" + c if c in '\\[]{}*?^' else c for c in path)
         mode = "Ux" if path in ("/usr/bin/confos",) else "ix"
         policy += f'  "{esc}" {mode},\n'
-    return policy + "}\n"
+        if path != "/usr/bin/confos":
+            net += f'  "{esc}" ix,\n'
+    return policy + "}\n" + net + "}\n"
 
 
 def build_root(decl, store, tree, sources, stage, log=print):
@@ -751,7 +897,16 @@ def cmd_check(args):
 
 
 def remount(mode):
-    subprocess.run(["mount", "-o", f"remount,{mode}", str(SYSTEM)], check=True)
+    """Remount the system partition. Read-only is tried again for up to 10 s: right after a build
+    the mount namespace of the build may still hold the partition for a moment (EBUSY)."""
+    for i in range(40):
+        res = subprocess.run(["mount", "-o", f"remount,{mode}", str(SYSTEM)], capture_output=True, text=True)
+        if res.returncode == 0:
+            return
+        if mode != "ro" or "busy" not in res.stderr:
+            break
+        time.sleep(0.25)
+    raise OSError(f"mount -o remount,{mode} /system: {res.stderr.strip()}")
 
 
 def cmd_apply(args):
@@ -784,9 +939,30 @@ def cmd_apply(args):
         remount("ro")
     except BaseException:
         if (SYSTEM / "boot.cfg").read_bytes() == previous:
-            shutil.rmtree(SYSTEM / "generations" / d.identity, ignore_errors=True)
+            # the declaration in force stays in force: whatever this application put on the
+            # system partition (packages it built, their logs, a tree, sources) leaves it again,
+            # so that APPLIED keeps meaning "the system partition holds only what its lines bring"
+            try:
+                record = json.loads(Path("/etc/confos/system.json").read_text())
+                if record["generation"] == running_identity():
+                    remount("rw")
+                    # the build logs of this application stay readable on the data partition
+                    logs = DATA / "logs"
+                    logs.mkdir(mode=0o700, exist_ok=True)
+                    for log in (SYSTEM / "packages").glob("*.log"):
+                        if f"{log.name[:-4]}.confpkg" not in record["packages"]:
+                            shutil.copyfile(log, logs / log.name)
+                            print(f"confos: the build log {log.name} is kept as {logs / log.name}", flush=True)
+                    n = prune(SYSTEM, record, log=lambda m: print(m, flush=True))
+                    print(f"confos: the application failed; {n} files it left on /system removed", flush=True)
+            except (OSError, ValueError, KeyError) as e:
+                print(f"confos: the application failed and the system partition could not be cleaned: {e}",
+                      flush=True)
         os.sync()
-        subprocess.run(["mount", "-o", "remount,ro", str(SYSTEM)])
+        try:
+            remount("ro")
+        except OSError as e:
+            print(f"confos: {e}", flush=True)
         shutil.rmtree(stage, ignore_errors=True)
         raise
     shutil.rmtree(stage, ignore_errors=True)
@@ -804,7 +980,7 @@ def need_root(what):
 def drop_links(path):
     """Remove every symbolic link a session left among the components of PATH (absolute), from
     the top down, so that what boot-prepare creates, owns or mounts at PATH is PATH itself and not
-    the place a link names (lead notice 6). A link of the read-only image is the system's own and
+    the place a link names. A link of the read-only image is the system's own and
     stays (it cannot be removed)."""
     p = Path("/")
     for part in Path(path).parts[1:]:
@@ -902,23 +1078,59 @@ def enter(profile, argv, **kw):
     return subprocess.Popen(argv, preexec_fn=pre, **kw)
 
 
+def locale_lang():
+    """The LANG that the line 'setting locale' wrote into /etc/locale.conf."""
+    try:
+        for line in Path("/etc/locale.conf").read_text().splitlines():
+            if line.startswith("LANG="):
+                return line[5:]
+    except OSError:
+        pass
+    return "C.UTF-8"
+
+
+def resolve_iface(argv):
+    """'auto' in the argv of a program of a network line: the first network interface but lo
+    (the same choice as rc.boot makes for the network lines)."""
+    if "auto" not in argv:
+        return argv
+    names = sorted(n for n in os.listdir("/sys/class/net") if n != "lo")
+    return [names[0] if a == "auto" and names else a for a in argv]
+
+
 def cmd_supervise(args):
     need_root("supervise")
     services = json.loads(Path("/etc/confos/services.json").read_text())
+    try:
+        net = json.loads(Path("/etc/confos/net.json").read_text())
+    except OSError:
+        net = {}
     logs = Path("/var/log/confos")
     logs.mkdir(parents=True, exist_ok=True)
-    children = {}
+    netrun = Path(NET_RUN)
+    netrun.mkdir(mode=0o755, exist_ok=True)
+    env = {"PATH": "/usr/local/bin:/usr/bin:/usr/sbin", "HOME": "/root", "LANG": locale_lang()}
+    children, netchildren, started = {}, {}, {}
     while True:
         for name, s in services.items():
             if s["state"] == "enabled" and (name not in children or children[name].poll() is not None):
                 with open(logs / f"{name}.log", "ab", buffering=0) as out:
                     children[name] = enter("confos-session", s["argv"], stdin=subprocess.DEVNULL, stdout=out,
-                                           stderr=subprocess.STDOUT, start_new_session=True,
-                                           env={"PATH": "/usr/local/bin:/usr/bin:/usr/sbin", "HOME": "/root",
-                                                "LANG": "C.UTF-8"})
+                                           stderr=subprocess.STDOUT, start_new_session=True, env=env)
+        # the programs of the wifi and dhcp lines: under confos-net, restarted at most every 5 s
+        for name, argv in net.items():
+            if (name not in netchildren or netchildren[name].poll() is not None) and \
+                    time.monotonic() - started.get(name, -10) >= 5:
+                started[name] = time.monotonic()
+                with open(netrun / f"{name}.log", "ab", buffering=0) as out:
+                    netchildren[name] = enter("confos-net", resolve_iface(argv), stdin=subprocess.DEVNULL,
+                                              stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                                              cwd=NET_RUN, env={"PATH": "/usr/bin:/usr/sbin", "LANG": "C.UTF-8"})
         time.sleep(0.25)
         running = {n: c.pid for n, c in children.items() if c.poll() is None}
         Path("/run/confos-services.json").write_text(json.dumps(running, sort_keys=True) + "\n")
+        netrunning = {n: c.pid for n, c in netchildren.items() if c.poll() is None}
+        Path("/run/confos-net.json").write_text(json.dumps(netrunning, sort_keys=True) + "\n")
         enabled = {n for n, s in services.items() if s["state"] == "enabled"}
         ready = Path("/run/confos-services-ready")
         if set(running) == enabled:
@@ -936,6 +1148,14 @@ def cmd_services(args):
         running = {}
     for name, s in sorted(services.items()):
         print(name, s["state"], running.get(name, "-"), " ".join(s["argv"]))
+    # the programs that wifi and 'network IFACE dhcp' lines start (state "line")
+    try:
+        net = json.loads(Path("/etc/confos/net.json").read_text())
+        netrunning = json.loads(Path("/run/confos-net.json").read_text())
+    except OSError:
+        net, netrunning = {}, {}
+    for name, argv in sorted(net.items()):
+        print(name, "line", netrunning.get(name, "-"), " ".join(argv))
     return 0
 
 

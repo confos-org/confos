@@ -344,7 +344,7 @@ def cmd_build(args):
     src_lines = []
     for fname, want in r["sources"]:
         # copy first, then check the copy: the build uses exactly the bytes that were checked,
-        # whatever the source path names after the check (case request 113, lead notice 6)
+        # whatever the source path names after the check
         p = locate_source(fname, srcdirs)
         base = os.path.basename(fname.rstrip("/"))
         copy = os.path.join(srcs, base)

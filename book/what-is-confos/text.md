@@ -26,7 +26,7 @@ computer: which programs are installed on it and how it is set up. In ConfOS the
 Each line names one thing:
 
 ```
-base 0.81
+base 0.82
 package python 3.14.7
 account sam 1000 1000 users /bin/bash /home/sam
 setting timezone Europe/Berlin
@@ -228,7 +228,7 @@ GNU Guix System is a system of the same kind, and the fourth paper reached the s
 
 ConfOS is a small operating system that boots into a terminal. It has the Linux kernel, the GNU C library, the GNU
 compiler, Python, an SSH server, `sudo`, a packet filter and mandatory access control, and not much more: 63
-packages in version 0.81. There is no desktop, no browser and no office program. A program is in the base only if
+packages in version 0.82. There is no desktop, no browser and no office program. A program is in the base only if
 without it the system could not boot, apply its declaration, build its own packages or pass its checks.
 
 **You build it yourself.** No installation image and no ready packages are distributed. What is distributed is a
@@ -272,11 +272,12 @@ alone, and performed complete runs of them on one release after another. The bui
 the cases; a case the builder held to be wrong was answered with the sentence of the definition it contradicted.
 Then a search looked for ways around the law on releases that had passed a run.
 
-On ConfOS 0.81, the release these texts describe, complete run 5 performed the cases 159 times: 118 passed, none
+On ConfOS 0.81, the release before the one these texts describe, complete run 5 performed the cases 159 times: 118 passed, none
 failed, none was undecided, and 41 could not be observed because 0.81 lacks what they need. Search 6 on the same
 release made 697 attempts: 538 were performed and 159 did not apply to 0.81. Of the 538 performed, 478 were refused,
 none got past the law and none was undecided; the other 60 were preparations, controls and attempts that had no
-effect.
+effect. Release 0.82 adds the lines for wireless networks and for addresses by DHCP and four repairs, and was
+checked for what these changes touch; its complete run follows.
 
 The cases and the programs that perform them are public in the records of the checks,
 <https://github.com/Yakyman/configuration-as-law>, in the folder `confos-check-v5`. The reports of the runs follow

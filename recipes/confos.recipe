@@ -1,9 +1,9 @@
 name: confos
-version: 0.81
-source: files/confos 8e88ff38739b09f433ff9e15360349481cae2668f01ed9d8fd821a628abeb0a3
-source: tools 68fdccb115595787616e616bfc969480b1862e74f7dc7d931497942519b49aa4
+version: 0.82
+source: files/confos 3d0de41d32a13e8de51dd587815f329ab466a7519d3a801f100c8324ae4f0820
+source: tools 58fdd61ef5dd41816d0c7ab926424185eff2aeabef8fd5360faf206c1a7f7f3d
 needs: python confpkg apparmor nftables squashfs-tools util-linux
 build:
-# the tests of a recipe beside the declaration (lead notice 13), with the tools of this release
+# the tests of a recipe beside the declaration, with the tools of this release
 python3 $SOURCES/tools/test-confpkg $SOURCES/tools/confpkg ./confos
 install -Dm755 confos $DEST/usr/bin/confos

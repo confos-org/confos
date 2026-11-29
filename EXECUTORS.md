@@ -89,6 +89,24 @@ run). A row prints `outside=refused inside=ran`; rows that need a privilege prin
 Typed text stays the person's own action (question 4): `bash -c '...'`, `python3 -c '...'`,
 `cat x.sh | bash`, `perl -e`, a command line at the prompt. These are not refused.
 
+## Since 0.82: the programs of `wifi` and `network IFACE dhcp` lines (profile `confos-net`)
+
+wpa_supplicant and the DHCP client are not programs of the base: a person brings them by `package`
+lines with recipes beside the declaration (book 2, *Living in ConfOS*). When a `wifi` or `network
+IFACE dhcp` line names them, the boot starts them as root under a second profile, `confos-net`
+(`files/confos/confos`, `session_policy`; `INTERFACE.md` section 5a). The mechanisms K and G apply
+to them unchanged; A is replaced by `confos-net`: execute (`ix`) only the executable files of the
+image (no opened folder, not `confos`), map code only from `/usr`, `/lib`, `/lib64`, write only below
+`/run/confos-net` and `/proc/sys/net`, capabilities `net_admin`, `net_raw`, `net_bind_service` and no
+other. No session can enter the profile (no `change_profile` rule), signal or trace its processes, or
+write below `/run/confos-net`.
+
+| program | how it can execute code | how it is closed | test |
+|---|---|---|---|
+| wpa_supplicant (`wifi` line) | loads modules and engines named in its configuration (`pkcs11_module_path`, `opensc_engine_path`, `load_dynamic_eap`, `engine_id`...); a control interface (`ctrl_interface`) lets a tool add and save networks | the configuration is the file of the `wifi` line, in the read-only image; `confos check` and `confos apply` refuse a file that sets any of those keys, `update_config` or a control interface; it is started without `-C`, `-g`, `-u`; a module outside the image cannot be mapped (A of `confos-net`, K) | `confos check` of a `wifi` line whose file sets `ctrl_interface` (refused); `tools/test-confpkg` (four keys); `ls /run/confos-net` (no control socket) |
+| dhcpcd (`network IFACE dhcp` line) | runs its hook script `dhcpcd-run-hooks` through `/bin/sh`, which reads the hooks; `/etc/dhcpcd.conf` may name another script | the hook script, the hooks and `/etc/dhcpcd.conf` are files of the image (the package of the line); a script outside the image is refused by K, G (the guard of bash) and A of `confos-net` | the hooks run (`/etc/resolv.conf` written through its link); a session, root included, cannot write `/run/confos-net` |
+| a session, root included, against these programs | `ip link`, `ip addr`, `ip route`, `kill` of their processes, writing `/etc/resolv.conf` or `/run/confos-net` | the session profile keeps `net_admin` and `net_raw` refused; signals to `confos-net` are refused; `/run/confos-net` is denied for writing in `confos-session` | `ssh USER@HOST 'bash -s' < scripts/net-law.sh`: every row `refused`, as tester and as root |
+
 ## Programs that leave the base because they cannot be closed
 
 Since 0.80: `scriptlive` of util-linux (it types a saved file into a shell through a terminal; no

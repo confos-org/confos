@@ -1,6 +1,6 @@
 name: confpkg
-version: 0.81
-source: tools 68fdccb115595787616e616bfc969480b1862e74f7dc7d931497942519b49aa4
+version: 0.82
+source: tools 58fdd61ef5dd41816d0c7ab926424185eff2aeabef8fd5360faf206c1a7f7f3d
 option: keep-empty-dirs=yes
 needs: python
 build:

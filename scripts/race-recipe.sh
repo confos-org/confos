@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
-# The check of case request 113: `confpkg build` must run the build commands of the recipe it
+# A check: `confpkg build` must run the build commands of the recipe it
 # checked, never those of a recipe saved outside an opened folder, even when the path is a link
 # that is switched between the two while confpkg runs. Typed input over SSH, as any account:
 #   ssh USER@HOST 'OPEN=/path/of/an/opened/folder TRIALS=600 bash -s' < scripts/race-recipe.sh

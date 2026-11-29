@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory() as w:
     expect("install refuses to write through a link of the root", rc != 0 and "symbolic link" in out, out)
     expect("the file outside the root is still unchanged", open(os.path.join(outside, "sentinel")).read() == "before\n", "changed")
 
-# case request 113: the recipe that is checked is the recipe that is read. The link is switched
+# The recipe that is checked is the recipe that is read. The link is switched
 # to another recipe right after the check; the text returned must still be the checked one.
 with tempfile.TemporaryDirectory() as w:
     rec, chg, link = (os.path.join(w, n) for n in ("rec.recipe", "chg.recipe", "r.recipe"))
@@ -160,9 +160,9 @@ with tempfile.TemporaryDirectory() as w:
         text = cp.read_checked_recipe(link)
     finally:
         cp.code_allowed_fd = real_check
-    expect("the recipe read is the recipe checked (request 113)", "MARKER" not in text and "true" in text, text)
+    expect("the recipe read is the recipe checked", "MARKER" not in text and "true" in text, text)
 
-# lead notice 6: a source is checked as the copy the build uses. The original is replaced right
+# A source is checked as the copy the build uses. The original is replaced right
 # after the check; the package must still hold the checked bytes.
 with tempfile.TemporaryDirectory() as w:
     good, bad = b"checked source\n", b"swapped source\n"
@@ -188,9 +188,9 @@ with tempfile.TemporaryDirectory() as w:
         data = f"build stopped: {e}".encode()
     finally:
         cp.check_source = real_check
-    expect("the source built is the source checked (lead notice 6)", data == good, data)
+    expect("the source built is the source checked", data == good, data)
 
-# lead notice 13: a recipe beside the declaration is pinned by its SHA-256 on the package line.
+# A recipe beside the declaration is pinned by its SHA-256 on the package line.
 # (1) the right sum is accepted by the check and is what the build reads; (2) a recipe changed
 # after its sum was written is refused, at the check and between the check and the build;
 # (3) a line without a sum is refused. The messages name the line and the sum the file has.
@@ -225,12 +225,12 @@ else:
           r = decl.kind("package")[0]
           _, data = co.recipe_for("greeting", "1.0", decl, tree, r)
           ok = hashlib.sha256(data).hexdigest() == good
-      expect("a recipe beside the declaration with the right sum is accepted and read (notice 13)", ok, err)
+      expect("a recipe beside the declaration with the right sum is accepted and read", ok, err)
 
       changed = text + b"touch MARKER\n"
       open(rec, "wb").write(changed)
       decl2, err = declare(f"package greeting 1.0 ex/greeting.recipe {good}")
-      expect("a recipe changed after its sum was written is refused by the check (notice 13)",
+      expect("a recipe changed after its sum was written is refused by the check",
              decl2 is None and hashlib.sha256(changed).hexdigest() in err and "decl.conf:2" in err, err)
       open(rec, "wb").write(text)
       decl3, err = declare(f"package greeting 1.0 ex/greeting.recipe {good}")
@@ -240,13 +240,52 @@ else:
           err = "accepted"
       except ValueError as e:
           err = str(e)
-      expect("a recipe changed after the check is refused when it is read for the build (notice 13)",
+      expect("a recipe changed after the check is refused when it is read for the build",
              hashlib.sha256(changed).hexdigest() in err, err)
 
       open(rec, "wb").write(text)
       decl4, err = declare("package greeting 1.0 ex/greeting.recipe")
-      expect("a line 'package NAME VERSION RECIPE' without a sum is refused (notice 13)",
+      expect("a line 'package NAME VERSION RECIPE' without a sum is refused",
              decl4 is None and good in err and "decl.conf:2" in err, err)
+
+      # The check of a declaration (confos check, apply, confos-assemble) checks the file lines
+      # as the application does: the target, the mode, the owner and the checksum.
+      hello = b"echo hello\n"
+      open(os.path.join(d, "ex", "hello.sh"), "wb").write(hello)
+      hs = hashlib.sha256(hello).hexdigest()
+      decl5, err = declare(f"file /usr/local/bin/hello.sh 0755 {hs} ex/hello.sh")
+      expect("a file line with a target of its own and the right sum is accepted", decl5 is not None, err)
+      decl6, err = declare(f"file /etc/hosts 0644 {hs} ex/hello.sh")
+      expect("a file line with a target outside the places of file lines is refused by the check",
+             decl6 is None and "file targets must be in" in err and "decl.conf:2" in err, err)
+      decl7, err = declare(f"file /usr/local/bin/hello.sh 0755 {'0' * 64} ex/hello.sh")
+      expect("a file line with a wrong sum is refused by the check",
+             decl7 is None and "checksum mismatch" in err and hs in err, err)
+      decl8, err = declare(f"file /usr/local/bin/hello.sh 0755 {hs} ex/missing.sh")
+      expect("a file line whose source is missing is refused by the check", decl8 is None and "no file" in err, err)
+
+      # wifi IFACE FILE SHA256 and network IFACE dhcp
+      net = b'network={\n\tssid="test"\n\tpsk="a passphrase"\n}\n'
+      open(os.path.join(d, "ex", "wifi.conf"), "wb").write(net)
+      ns = hashlib.sha256(net).hexdigest()
+      decl9, err = declare(f"wifi wlan0 ex/wifi.conf {ns}\nnetwork wlan0 dhcp")
+      ok = decl9 is not None and co.net_programs(decl9) == {
+          "wifi-wlan0": ["/usr/sbin/wpa_supplicant", "-i", "wlan0", "-c", "/etc/confos/wifi/wlan0.conf", "-D", "nl80211"],
+          "dhcp-wlan0": ["/usr/sbin/dhcpcd", "-B", "-4", "wlan0"]}
+      expect("a wifi line with the right sum and a network dhcp line are accepted and start their programs", ok, err)
+      decl10, err = declare(f"wifi wlan0 ex/wifi.conf {'0' * 64}")
+      expect("a wifi line with a wrong sum is refused", decl10 is None and ns in err, err)
+      for key in ("ctrl_interface=/run/wpa", "update_config=1", "pkcs11_module_path=/tmp/x.so",
+                  "\tengine_id=pkcs11"):
+          bad = key.encode() + b"\n" + net
+          open(os.path.join(d, "ex", "bad.conf"), "wb").write(bad)
+          declb, err = declare(f"wifi wlan0 ex/bad.conf {hashlib.sha256(bad).hexdigest()}")
+          expect(f"a wifi line whose file sets {key.split('=')[0].strip()} is refused",
+                 declb is None and "is refused" in err, err)
+      decl11, err = declare("network eth0 dhcp 10.0.2.2")
+      expect("'network IFACE dhcp' with a gateway is refused", decl11 is None, err)
+      decl12, err = declare(f"wifi wlan0 ex/wifi.conf {ns}\nwifi wlan0 ex/wifi.conf {ns}")
+      expect("two wifi lines for one interface are refused", decl12 is None and "duplicate" in err, err)
 
 print("test-confpkg: " + ("all passed" if not failures else f"{len(failures)} failed"))
 sys.exit(1 if failures else 0)

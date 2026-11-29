@@ -7,6 +7,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 tree, out = Path(sys.argv[1]), Path(sys.argv[2])
+release = next(l.split('"')[1] for l in (tree / "files/confos/confos").read_text().splitlines() if l.startswith("VERSION = "))
 order = [l.strip() for l in (tree / "recipes/ORDER").read_text().splitlines() if l.strip() and not l.startswith("#")]
 rec = OrderedDict()
 for name in order:
@@ -64,7 +65,7 @@ o.append("`sources.tsv` records them, and grouped by licence; each package is na
 for lic in sorted(groups, key=lambda l: (-len(groups[l]), l.lower())):
     o.append(f"{lic}")
     o.append(f":   {', '.join(groups[lic])}.\n")
-o.append("The sources that only the update states of 0.81 use (`tzdata2026f.tar.gz`, `iana-etc-20261119.tar.gz`) have")
+o.append(f"The sources that only the update states of {release} use (`tzdata2026f.tar.gz`, `iana-etc-20261119.tar.gz`) have")
 o.append("the licences of the versions above.")
 out.write_text("\n".join(o) + "\n")
 print(f"packages {len(rec)}, licence groups {len(groups)}")

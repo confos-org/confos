@@ -46,6 +46,8 @@ ip link set lo up
 while read -r ifc addr gw; do
   case $ifc in ''|\#*) continue;; esac
   [ "$ifc" = auto ] && ifc=$(ls /sys/class/net | grep -v '^lo$' | head -1)
+  # "IFACE dhcp": the DHCP client that confos supervise starts under confos-net sets the address
+  [ "$addr" = dhcp ] && continue
   case $addr in *:*) echo 0 > /proc/sys/net/ipv6/conf/$ifc/disable_ipv6;; esac
   ip link set "$ifc" up
   ip addr add "$addr" dev "$ifc"
@@ -55,17 +57,38 @@ done < /etc/network.conf
 if [ -x /usr/bin/confos ]; then
   confos boot-prepare || fail "boot-prepare"
   touch /run/confos-session-loaded
+  # the services and the programs of the wifi and dhcp lines
   confos supervise > /var/log/confos-supervise.log 2>&1 &
-  for i in $(seq 40); do [ -f /run/confos-services-ready ] && break; sleep 0.5; done
-  [ -f /run/confos-services-ready ] || fail "services"
 fi
-# the SSH server, confined like every session, with a host key made at every boot
+# the SSH server, confined like every session, with a host key made at every boot; it starts
+# before the services are awaited, so that a service that cannot stay up leaves the computer
+# reachable. Its sessions get only PATH and the LANG of the line "setting locale" (-e: the
+# environment of the server is passed on).
 if [ -x /usr/sbin/dropbear ]; then
   dropbearkey -t ed25519 -f /run/ssh_host_ed25519_key > /run/hostkey.log 2>&1
+  lang=C.UTF-8
+  while IFS='=' read -r key value; do
+    [ "$key" = LANG ] && [ -n "$value" ] && lang=$value
+  done < /etc/locale.conf
   if [ -f /run/confos-session-loaded ]; then
-    confos-enter confos-session /usr/sbin/dropbear -r /run/ssh_host_ed25519_key -s -P /run/dropbear.pid
+    env -i PATH=/usr/bin:/usr/sbin LANG="$lang" \
+      confos-enter confos-session /usr/sbin/dropbear -e -r /run/ssh_host_ed25519_key -s -P /run/dropbear.pid
   else
-    dropbear -r /run/ssh_host_ed25519_key -s -P /run/dropbear.pid
+    env -i PATH=/usr/bin:/usr/sbin LANG="$lang" dropbear -e -r /run/ssh_host_ed25519_key -s -P /run/dropbear.pid
+  fi
+fi
+# every enabled service up, or each one that is not reported (on the console and in
+# /run/confos-services-failed); the supervisor keeps restarting it
+if [ -x /usr/bin/confos ]; then
+  for i in $(seq 40); do [ -f /run/confos-services-ready ] && break; sleep 0.5; done
+  if [ ! -f /run/confos-services-ready ]; then
+    confos services | while read -r name state pid rest; do
+      [ "$state" = enabled ] && [ "$pid" = - ] && echo "$name"
+    done > /run/confos-services-failed
+    while read -r name; do
+      echo "rc.boot: service $name does not stay up (log: /var/log/confos/$name.log)" >&2
+      echo "CONFOS SERVICE FAILED $name"
+    done < /run/confos-services-failed
   fi
 fi
 # the generation in force has started: what no line of its declaration brings (the generation

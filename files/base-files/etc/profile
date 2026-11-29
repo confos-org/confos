@@ -1,4 +1,12 @@
 export PATH=/usr/bin:/usr/sbin
-export LANG=C.UTF-8
+# the language of the sessions: what the line "setting locale" wrote into /etc/locale.conf
+LANG=C.UTF-8
+if [ -r /etc/locale.conf ]; then
+  while IFS='=' read -r key value; do
+    [ "$key" = LANG ] && [ -n "$value" ] && LANG=$value
+  done < /etc/locale.conf
+fi
+export LANG
+unset key value
 umask 022
 if [ "$(id -u)" = 0 ]; then PS1='\h:\w# '; else PS1='\u@\h:\w$ '; fi
