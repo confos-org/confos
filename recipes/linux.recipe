@@ -1,6 +1,6 @@
 name: linux
-version: 7.1.8
-source: linux-7.1.8.tar.xz ff01dcb449279d5b4cfccdb01fee639cf5ff1803f1749a77844dd33915422c49
+version: 7.3.4
+source: linux-7.3.4.tar.xz b11b6df8295e8e991ff040b71aaa4994a8b55caa23b6b092907f195b5840fd1f
 source: files/linux adbc635945c2b7f12e9b00b4e65bfd4277650fccfbc67d9f83ac36aa02c62fa0
 needs: bc flex bison elfutils openssl perl
 option: strip=no

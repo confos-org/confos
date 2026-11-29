@@ -58,7 +58,7 @@ needs.
 
 ## The computer it is built for
 
-ConfOS 0.83 is built for 64-bit x86 processors (Intel and AMD) and starts through UEFI firmware. It is built and
+ConfOS 0.84 is built for 64-bit x86 processors (Intel and AMD) and starts through UEFI firmware. It is built and
 first booted in a virtual machine (chapter 10), then, if you wish, written to a disk of a real computer. Computers
 that can start only through an old BIOS, 32-bit processors and processors of other kinds are not supported by this
 version.
@@ -68,7 +68,7 @@ The build needs a host computer with about 30 GB of free disk space and 8 GB of 
 ## Why these packages
 
 A program enters the base of ConfOS only if without it the system could not boot, apply its declaration, build its
-own packages, or pass its checks. The 63 packages of version 0.83 are what remains under that rule:
+own packages, or pass its checks. The 63 packages of version 0.84 are what remains under that rule:
 
 - the kernel, the C library and the boot pieces: linux, linux-headers, glibc, grub, mtools, confos-boot;
 - the tools that build packages: binutils, gcc with gmp, mpfr and mpc, make, bash, coreutils, sed, grep, gawk,
@@ -165,15 +165,37 @@ Linux From Scratch ends with a root that you configure by editing its files and 
 boot the root you built: that root is only the workshop in which the packages were made. The system that boots is
 assembled anew from the packages and the declaration.
 
-## 1.2 What is new in version 0.83
+## 1.2 What is new in version 0.84
 
-Version 0.83 has the same 63 programs as 0.82, in the same versions. One thing changed, in the packages base-files
-and confos, both at 0.83 (confpkg and confos-boot stay at 0.82): **a session may see which file the programs of
-`wifi` and `network IFACE dhcp` lines run**, as for every other process: `readlink /proc/PID/exe` and
+Version 0.84 is a security update. The security advisories that Linux From Scratch publishes for its release 13.1
+name programs of the base as affected, and each of them moved to a version or a patch with the fixes:
+
+- linux and linux-headers 7.1.8 -> 7.3.4;
+- glibc 2.44 with `glibc-2.44-upstream_fixes-5.patch` instead of `glibc-2.44-upstream_fixes-1.patch` (the version
+  stays 2.44);
+- openssl 4.0.1 -> 4.0.3;
+- python 3.14.7 -> 3.14.10, with the same OpenSSL 4 patch, which applies to it unchanged;
+- util-linux 2.42.2 -> 2.42.4;
+- zlib 1.3.2 -> 1.4;
+- xz 5.8.3 -> 5.8.4;
+- patch 2.8 -> 2.8.1.
+
+Two advisories against Python name fixes that its developers made only in Python 3.15: 3.14.10 has some of them,
+and the rest stay open in 0.84 (among them control characters in the commands of the `poplib` module, which no
+program of the base uses). curl, which the advisories also name, already had every fix in its version 8.23.0 and is
+unchanged. ConfOS itself and the Law did not change: base-files and confos are at 0.84 only because they carry the
+number of the release, and confpkg stays at 0.82. confos-boot is built again from the same files as 0.82, as 0.84:
+the program of its initramfs is linked statically against the C library, so it takes in the corrected glibc
+(section 8.65). Stages 1 and 2 build their temporary tools from the new sources as well (chapters 5 to 7). The
+recipes of the other 50 packages did not change.
+
+Version 0.83, the one before it, had the same 63 programs as 0.82, in the same versions. One thing changed, in the
+packages base-files and confos, both at 0.83 (confpkg and confos-boot stayed at 0.82): **a session may see which
+file the programs of `wifi` and `network IFACE dhcp` lines run**, as for every other process: `readlink /proc/PID/exe` and
 `sha256sum /proc/PID/exe` work for them too, so the program can be matched with the passport of its package. Their
 memory stays closed, and no session may attach to them or signal them (section 9.6).
 
-Version 0.82, the one before it, changed ConfOS itself, in the packages base-files, confpkg, confos and
+Version 0.82, before that, changed ConfOS itself, in the packages base-files, confpkg, confos and
 confos-boot, all at 0.82:
 
 - **Wireless networks and DHCP.** Two kinds of line: `wifi IFACE FILE SHA256` names the saved wireless networks of
@@ -218,6 +240,13 @@ those that can execute code was read again for new ways to do it, and the new wa
   of base-files and confos (8.4, 8.64), 9.6 (what a
   session may read of the programs of `wifi` and `network IFACE dhcp` lines), the release numbers in chapters 9 and
   10, appendices B and C.
+- 29 November 2026, the book for ConfOS 0.84: 1.2, 1.4 and 3.4 (the mirror and the archive of 0.84), 3.1 to 3.3
+  (the sources and the patches), 5.5, 5.6, 6.10, 6.11 and 7.7 (the temporary tools), the pages of linux-headers,
+  base-files, glibc, zlib, xz, openssl, python, patch, util-linux, linux, confos and confos-boot (8.3, 8.4, 8.6,
+  8.8, 8.10, 8.36, 8.41, 8.48, 8.51, 8.63 to 8.65), 8.1, 8.42, 9.3, 9.12, 9.14, 10.4 (Linux 7.3.4), the release
+  numbers in chapters 9 and 10, appendices A to C.
+- 29 November 2026, after the check of 0.84: 1.4 and 11.3 say where the reports of the runs are (they said the
+  reports would follow).
 
 ## 1.4 Resources
 
@@ -230,8 +259,8 @@ What is distributed with each release, and where this book points to it:
   (the reason for every package).
 - **The archive of the sources**: every source file named by a recipe, as its authors published it, with
   `sources.tsv` (name, version, address, SHA-256, licence).
-- **The records of the checks**: the cases written by a separate checking party and the programs that perform them;
-  the reports of the runs follow there.
+- **The records of the checks**: the cases written by a separate checking party and the programs that perform them,
+  and the reports of complete runs 1 to 6 and of the check of 0.84.
 
 The addresses:
 
@@ -240,12 +269,11 @@ The addresses:
 | The site | <https://confos.org> |
 | The ConfOS tree (the repository) | <https://github.com/confos-org/confos> |
 | Reporting a problem | <https://github.com/confos-org/confos/issues> |
-| The sources one by one, with `SHA256SUMS` | <https://dl.confos.org/sources/0.81/> |
-| All sources in one archive | <https://github.com/confos-org/confos/releases/download/0.81/confos-0.81-sources.tar> |
-| The records of the checks | <https://github.com/Yakyman/configuration-as-law>, folder `confos-check-v5` |
+| The sources one by one, with `SHA256SUMS` | <https://dl.confos.org/sources/0.84/> |
+| All sources in one archive | <https://github.com/confos-org/confos/releases/download/0.84/confos-0.84-sources.tar> |
+| The records of the checks | <https://github.com/Yakyman/configuration-as-law>, folders `confos-check-v5` (the cases) and `records-confos-v5` (the reports of the runs) |
 
-The mirror and the archive carry the number of release 0.81: release 0.83 is built from the same source files as
-0.81 (section 3.4).
+The mirror and the archive carry the number of the release that is built from them, 0.84 (section 3.4).
 
 ## 1.5 Help
 
@@ -401,7 +429,7 @@ another source, and no build uses it.
 You fetch each file from its author, as Linux From Scratch does; the same files are also kept on a mirror of ConfOS
 and in one archive (section 3.4). Either way, every file is checked against its checksum before the build starts.
 
-All the sources together are about 524 MiB.
+All the sources together are about 528 MiB.
 
 ## 3.2 All packages
 
@@ -411,15 +439,15 @@ the checksums and the URLs.
 
 | Source file | Program | Version | Size | Licence |
 |-----------------|---------|------|-----|-------------|
-| `linux-7.1.8.tar.xz` | linux | 7.1.8 | 151.1 MiB | GPL-2.0-only |
+| `linux-7.3.4.tar.xz` | linux | 7.3.4 | 154.9 MiB | GPL-2.0-only |
 | `iana-etc-20260805.tar.gz` | iana-etc | 20260805 | 596 KiB | MIT (data: public) |
 | `glibc-2.44.tar.xz` | glibc | 2.44 | 19.7 MiB | LGPL-2.1-or-later |
 | `glibc-fhs-1.patch` | glibc-fhs-1 | (patch) | 3 KiB | same as the patched package |
-| `glibc-2.44-upstream_fixes-1.patch` | glibc-2.44-upstream_fixes-1 | (patch) | 171 KiB | same as the patched package |
+| `glibc-2.44-upstream_fixes-5.patch` | glibc-2.44-upstream_fixes-5 | (patch) | 440 KiB | same as the patched package |
 | `tzdata2026c.tar.gz` | tzdata | 2026c | 465 KiB | public domain |
-| `zlib-1.3.2.tar.gz` | zlib | 1.3.2 | 1.4 MiB | Zlib |
+| `zlib-1.4.tar.gz` | zlib | 1.4 | 1.4 MiB | Zlib |
 | `bzip2-1.0.8.tar.gz` | bzip2 | 1.0.8 | 791 KiB | bzip2-1.0.6 |
-| `xz-5.8.3.tar.xz` | xz | 5.8.3 | 1.5 MiB | 0BSD (parts GPL) |
+| `xz-5.8.4.tar.xz` | xz | 5.8.4 | 1.5 MiB | 0BSD (parts GPL) |
 | `zstd-1.5.7.tar.gz` | zstd | 1.5.7 | 2.3 MiB | BSD-3-Clause OR GPL-2.0-only |
 | `file-5.48.tar.gz` | file | 5.48 | 2.6 MiB | BSD-2-Clause |
 | `ncurses-6.6.tar.gz` | ncurses | 6.6 | 3.6 MiB | X11 (MIT-style) |
@@ -449,7 +477,7 @@ The table continues:
 | `autoconf-2.73.tar.xz` | autoconf | 2.73 | 1.4 MiB | GPL-3.0-or-later |
 | `automake-1.18.1.tar.xz` | automake | 1.18.1 | 1.6 MiB | GPL-2.0-or-later |
 | `autoconf-archive-2026.11.11.tar.xz` | autoconf-archive | 2026.11.11 | 672 KiB | GPL-3.0-or-later with Autoconf exception |
-| `openssl-4.0.1.tar.gz` | openssl | 4.0.1 | 52.5 MiB | Apache-2.0 |
+| `openssl-4.0.3.tar.gz` | openssl | 4.0.3 | 52.7 MiB | Apache-2.0 |
 | `curl-8.23.0.tar.xz` | curl | 8.23.0 | 2.9 MiB | curl (MIT-style) |
 | `elfutils-0.195.tar.bz2` | elfutils | 0.195 | 11.5 MiB | GPL-3.0-or-later / LGPL-3.0-or-later |
 | `libffi-3.8.0.tar.gz` | libffi | 3.8.0 | 1.5 MiB | MIT |
@@ -459,7 +487,7 @@ The table continues:
 
 | Source file | Program | Version | Size | Licence |
 |-----------------|---------|------|-----|-------------|
-| `Python-3.14.7.tar.xz` | Python | 3.14.7 | 22.9 MiB | PSF-2.0 |
+| `Python-3.14.10.tar.xz` | Python | 3.14.10 | 23.1 MiB | PSF-2.0 |
 | `Python-3.14.7-openssl_4-1.patch` | Python-3.14.7-openssl_4-1 | (patch) | 38 KiB | same as the patched package |
 | `coreutils-9.11.tar.xz` | coreutils | 9.11 | 6.3 MiB | GPL-3.0-or-later |
 | `diffutils-3.12.tar.xz` | diffutils | 3.12 | 1.8 MiB | GPL-3.0-or-later |
@@ -467,10 +495,10 @@ The table continues:
 | `findutils-4.11.0.tar.xz` | findutils | 4.11.0 | 2.3 MiB | GPL-3.0-or-later |
 | `gzip-1.14.tar.xz` | gzip | 1.14 | 865 KiB | GPL-3.0-or-later |
 | `make-4.4.1.tar.gz` | make | 4.4.1 | 2.2 MiB | GPL-3.0-or-later |
-| `patch-2.8.tar.xz` | patch | 2.8 | 886 KiB | GPL-3.0-or-later |
+| `patch-2.8.1.tar.xz` | patch | 2.8.1 | 918 KiB | GPL-3.0-or-later |
 | `tar-1.35.tar.xz` | tar | 1.35 | 2.2 MiB | GPL-3.0-or-later |
 | `procps-ng-4.0.7.tar.xz` | procps-ng | 4.0.7 | 1.5 MiB | GPL-2.0-or-later / LGPL-2.1-or-later |
-| `util-linux-2.42.2.tar.xz` | util-linux | 2.42.2 | 10.2 MiB | GPL-2.0-or-later (parts LGPL/BSD) |
+| `util-linux-2.42.4.tar.xz` | util-linux | 2.42.4 | 10.2 MiB | GPL-2.0-or-later (parts LGPL/BSD) |
 | `e2fsprogs-1.47.4.tar.gz` | e2fsprogs | 1.47.4 | 9.6 MiB | GPL-2.0 (libraries LGPL-2.0/BSD/MIT) |
 | `libmnl-1.0.5.tar.bz2` | libmnl | 1.0.5 | 307 KiB | LGPL-2.1-or-later |
 | `iproute2-7.1.0.tar.xz` | iproute2 | 7.1.0 | 942 KiB | GPL-2.0-or-later |
@@ -499,11 +527,14 @@ Three of the source files are patches, changes to the source of a program made b
 :   Makes the C library keep a few of its run-time files in the folders the Filesystem Hierarchy Standard names.
     It comes from Linux From Scratch.
 
-`glibc-2.44-upstream_fixes-1.patch`
-:   Corrections that the authors of the C library made after the release 2.44. It comes from Linux From Scratch.
+`glibc-2.44-upstream_fixes-5.patch`
+:   Changes that the authors of the C library made on the stable branch of 2.44 after its release, collected by
+    Linux From Scratch; among them are fixes of security faults. It comes from the development version of Linux
+    From Scratch; release 13.1 has the earlier collection `glibc-2.44-upstream_fixes-1.patch`.
 
 `Python-3.14.7-openssl_4-1.patch`
-:   Lets Python 3.14.7 build against OpenSSL 4. It comes from Linux From Scratch.
+:   Lets Python build against OpenSSL 4. It is the same file as in Linux From Scratch 13.1, which made it for
+    Python 3.14.7; it applies unchanged to Python 3.14.10, the version of ConfOS 0.84.
 
 The changes ConfOS makes to programs so that they refuse code that the declaration does not record are not patch
 files. They are made by `files/guards/guard.py` of the ConfOS tree, which a recipe runs on the unpacked source; each
@@ -527,19 +558,18 @@ ConfOS, which keeps them under the same names with a file `SHA256SUMS`:
 ```
 mkdir -p $SRC
 cd $SRC
-while read -r url; do curl -fLO "https://dl.confos.org/sources/0.81/${url##*/}"; done < $CONFOS/sources.urls
+while read -r url; do curl -fLO "https://dl.confos.org/sources/0.84/${url##*/}"; done < $CONFOS/sources.urls
 ```
 
-`${url##*/}` is the last part of the address, the file name. The mirror and the archive carry the number of release
-0.81: release 0.83 is built from the same source files. Or fetch all of them in one archive and unpack it; the
-files are at the top of the archive, together with `SHA256SUMS`:
+`${url##*/}` is the last part of the address, the file name. Or fetch all of them in one archive and unpack it;
+the files are at the top of the archive, together with `SHA256SUMS`:
 
 ```
 mkdir -p $SRC
 cd $SRC
-curl -fLO https://github.com/confos-org/confos/releases/download/0.81/confos-0.81-sources.tar
-tar -xf confos-0.81-sources.tar
-rm confos-0.81-sources.tar
+curl -fLO https://github.com/confos-org/confos/releases/download/0.84/confos-0.84-sources.tar
+tar -xf confos-0.84-sources.tar
+rm confos-0.84-sources.tar
 ```
 
 To check every file, whichever way it came:
@@ -610,13 +640,14 @@ unset CFLAGS CXXFLAGS LDFLAGS CPPFLAGS
 
 The time of a build depends on the computer. The book gives it in a unit of its own, **BU**: the time that the
 package tool takes to build the binutils package in stage 3 (page 8.19). On the computer of the recorded builds
-(16 threads, 12 parallel jobs) one BU is 38 seconds. To know how long a package will take on your computer, note
+(16 threads, 12 parallel jobs) one BU is 40 seconds. To know how long a package will take on your computer, note
 how long binutils took in stage 3 and multiply. `confpkg` prints the time of every package at the end of its log:
 `confpkg: wrote /packages/NAME-VERSION.confpkg ... in N s total`.
 
-The time of the whole build on the same computer (release 0.80, whose packages 0.83 uses but for the four of ConfOS itself): stage 1 took 17 minutes
-32 seconds, stage 2 2 minutes 17 seconds; the 63 packages of stage 3 together take about 27 minutes (the sum of the
-times `confpkg` printed for them); the disk takes less than a minute.
+The time of the whole build on the same computer (release 0.84, built from nothing on 29 November 2026, while
+another build ran on the same computer): stage 1 took 18 minutes 43 seconds, stage 2 2 minutes 44 seconds; the 63
+packages of stage 3 together take about 29 minutes (the sum of the times `confpkg` printed for them); the disk
+takes less than a minute.
 
 ## 4.5 Tests
 
@@ -768,7 +799,7 @@ section 4.1.
 The last command writes a complete `limits.h` into gcc's own header folder. gcc makes a complete one only when it
 finds the C library's headers at build time, which this first build did not have.
 
-## 5.5 linux-7.1.8 API headers
+## 5.5 linux-7.3.4 API headers
 
 ```
 make mrproper; make headers
@@ -786,7 +817,7 @@ the other files that this leaves in `usr/include`, and `cp` installs the headers
 ln -sfv ../lib/ld-linux-x86-64.so.2 $LFS/lib64
 ln -sfv ../lib/ld-linux-x86-64.so.2 $LFS/lib64/ld-lsb-x86-64.so.3
 patch -Np1 -i $SRC/glibc-fhs-1.patch
-patch -Np1 -i $SRC/glibc-2.44-upstream_fixes-1.patch
+patch -Np1 -i $SRC/glibc-2.44-upstream_fixes-5.patch
 mkdir -v build; cd build
 echo "rootsbindir=/usr/sbin" > configparms
 ../configure --prefix=/usr --host=$LFS_TGT --build=$(../scripts/config.guess) --disable-nscd \
@@ -987,7 +1018,7 @@ The `sed` command removes the folder `extras` from the installation; it holds no
 ./configure --prefix=/usr --host=$LFS_TGT --build=$(./build-aux/config.guess); make; make DESTDIR=$LFS install   # grep-3.12
 ./configure --prefix=/usr --host=$LFS_TGT; make; make DESTDIR=$LFS install                                        # gzip-1.14
 std                                                                                                              # make-4.4.1
-std                                                                                                              # patch-2.8
+std                                                                                                              # patch-2.8.1
 ./configure --prefix=/usr --host=$LFS_TGT --build=$(./build-aux/config.guess); make; make DESTDIR=$LFS install   # sed-4.10
 std                                                                                                              # tar-1.35
 ```
@@ -995,10 +1026,10 @@ std                                                                             
 Six packages that need nothing but the cross-build options. gzip is given only `--host`; its `configure` works out
 the build system by itself.
 
-## 6.11 xz-5.8.3
+## 6.11 xz-5.8.4
 
 ```
-std --disable-static --docdir=/usr/share/doc/xz-5.8.3
+std --disable-static --docdir=/usr/share/doc/xz-5.8.4
 rm -v $LFS/usr/lib/liblzma.la
 ```
 
@@ -1214,13 +1245,13 @@ make; make install                                                              
 ./configure --prefix=/usr --disable-static; make; make install                      # mpdecimal-4.0.1
 
 ./configure --prefix=/usr --enable-shared --without-ensurepip --without-static-libpython
-make; make install                                                                  # Python-3.14.7
+make; make install                                                                  # Python-3.14.10
 
 mkdir -pv /var/lib/hwclock
 ./configure --libdir=/usr/lib --runstatedir=/run --disable-chfn-chsh --disable-login \
   --disable-nologin --disable-su --disable-setpriv --disable-runuser --disable-pylibmount \
   --disable-static --disable-liblastlog2 --without-python ADJTIME_PATH=/var/lib/hwclock/adjtime
-make; make install                                                                  # util-linux-2.42.2
+make; make install                                                                  # util-linux-2.42.4
 ```
 
 These are compiled inside, by the compiler of section 6.13, and installed straight into the root. bison generates
@@ -1380,13 +1411,13 @@ the beginning of the passport of zlib:
 ```
 confpkg 1
 name zlib
-version 1.3.2
-source zlib-1.3.2.tar.gz sha256 bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16
-recipe zlib.recipe sha256 e4ca5bf2d70134f03cd0c04ae82bf05f778c357094f9f674c3c66eb86f0d787e
-built-with bootstrap-tools base-files-0.80 glibc-2.44 iana-etc-20260805 linux-headers-7.1.8 tzdata-2026c
+version 1.4
+source zlib-1.4.tar.gz sha256 02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
+recipe zlib.recipe sha256 d4e439b4b5b027bf8229e5b743127690aaccf8133e0c40bd8f05bf0426a76740
+built-with bootstrap-tools base-files-0.84 glibc-2.44 iana-etc-20260805 linux-headers-7.3.4 tzdata-2026c
 dir usr 0755 0:0
 dir usr/include 0755 0:0
-file usr/include/zconf.h 0644 0:0 16921 0718a11beb3295b345fb29a63b44b654b282d82c4cd0513f6225587f2b29b8bb
+file usr/include/zconf.h 0644 0:0 17270 7e5944546a1bdd0b1a447e7fea51c9b808b6db8de9aaa22787de8c09f40e8f2d
 ```
 
 `confpkg info PACKAGE` prints the passport of a package file.
@@ -1399,8 +1430,8 @@ same file: the second is refused. A file of the temporary tools is not part of a
 
 **How to read a package page.** Each page in the rest of this chapter has the same parts: what the program is and why
 ConfOS needs it; a table with the build time in BU (section 4.4), the source, the space the installed files take,
-and the packages the recipe needs; the recipe itself, as it built ConfOS 0.83; what every command and option of it
-means; the two commands above for this package; what is installed, taken from the passport of the 0.83 package; and
+and the packages the recipe needs; the recipe itself, as it built ConfOS 0.84; what every command and option of it
+means; the two commands above for this package; what is installed, taken from the passport of the 0.84 package; and
 where the recipe differs from Linux From Scratch 13.1, and why. The space a build takes while it runs (the folder
 in which the source is unpacked and compiled) has not been measured; the pages do not give it.
 
@@ -1424,7 +1455,7 @@ the shell and the build tools, then Python and the package tool, and ends with t
 the network, the packet filter, the SSH server, sudo, mandatory access control, the tools that make the disk, the
 boot loader, the kernel, and the two packages of ConfOS that make the system: `confos` and `confos-boot`.
 
-## 8.3 linux-headers-7.1.8 {#pkg-linux-headers}
+## 8.3 linux-headers-7.3.4 {#pkg-linux-headers}
 
 The Linux kernel source holds, beside the kernel itself, the headers that describe its interface to programs:
 system call numbers, structures and constants of devices, sockets and file systems. This package installs those
@@ -1434,20 +1465,20 @@ itself is a separate package (`linux`), built later.
 
 | | |
 |---|---|
-| Build time | less than 0.1 BU |
-| Source | `linux-7.1.8.tar.xz`, 151.1 MiB, SHA-256 `ff01dcb449279d5b4cfccdb01fee639cf5ff1803f1749a77844dd33915422c49` |
-| Installed | 6.9 MiB in 1032 files |
+| Build time | 0.1 BU |
+| Source | `linux-7.3.4.tar.xz`, 154.9 MiB, SHA-256 `b11b6df8295e8e991ff040b71aaa4994a8b55caa23b6b092907f195b5840fd1f` |
+| Installed | 7.1 MiB in 1025 files |
 | Needs at build time | only the build set (see 8.1) |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/linux-headers.recipe`, release 0.83:
+`recipes/linux-headers.recipe`, release 0.84:
 
 ```
 name: linux-headers
-version: 7.1.8
-source: linux-7.1.8.tar.xz ff01dcb449279d5b4cfccdb01fee639cf5ff1803f1749a77844dd33915422c49
+version: 7.3.4
+source: linux-7.3.4.tar.xz b11b6df8295e8e991ff040b71aaa4994a8b55caa23b6b092907f195b5840fd1f
 build:
 make mrproper
 make headers
@@ -1486,7 +1517,7 @@ in them.
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/linux-headers.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/linux-headers-7.1.8.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/linux-headers-7.3.4.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -1501,10 +1532,10 @@ Installed libraries
 
 Installed folders
 :   `/usr`, `/usr/include` and below it `asm`, `asm-generic`, `cxl`, `drm`, `fwctl`, `linux`, `misc`, `mtd`,
-    `rdma`, `regulator`, `scsi`, `sound`, `video`, `xen` with their subfolders (54 folders in all)
+    `rdma`, `regulator`, `scsi`, `sound`, `video`, `xen` with their subfolders (55 folders in all)
 
 Other files
-:   1032 header files under `/usr/include`
+:   1025 header files under `/usr/include`
 
 #### Short descriptions
 
@@ -1523,11 +1554,13 @@ Other files
 
 ### Differences from Linux From Scratch 13.1
 
+- The version is 7.3.4, not the 7.1.8 of Linux From Scratch 13.1: the kernel moved to the version that fixes a fault
+  named by a security advisory of 13.1 (section 1.2), and the headers moved with it.
 - Linux From Scratch installs these headers once, in chapter 5 (the cross toolchain), and has no chapter 8 page for
   them; ConfOS builds them again as the first package of stage 3. The commands are those of that page, except that
   the files are copied into `$DEST` instead of `$LFS/usr` and `cp` runs without `-v` (see 8.1).
 
-## 8.4 base-files-0.83 {#pkg-base-files}
+## 8.4 base-files-0.84 {#pkg-base-files}
 
 base-files is a package of ConfOS itself: it has no upstream source. It creates the folder skeleton of the root
 (the merged `/usr` layout with the links `/bin`, `/sbin`, `/lib`, the mount points used at boot, `/tmp` and
@@ -1538,19 +1571,19 @@ base-files is a package of ConfOS itself: it has no upstream source. It creates 
 | | |
 |---|---|
 | Build time | less than 0.1 BU |
-| Source | the folder `files/base-files` of the ConfOS tree, 0.7 KiB, SHA-256 (of the folder, `confpkg treesum`) `3be2a7d36018b66ebaaa1763cb35169014621841482a2c80c52bd080fa11f2a0` |
+| Source | the folder `files/base-files` of the ConfOS tree, 0.7 KiB, SHA-256 (of the folder, `confpkg treesum`) `8dacb04b44f8a7c4ec0f830af16a0e1f54a1a02ee2bbbff1140c7796aa9e30b5` |
 | Installed | 0.6 KiB in 4 files |
 | Needs at build time | only the build set (see 8.1) |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/base-files.recipe`, release 0.83:
+`recipes/base-files.recipe`, release 0.84:
 
 ```
 name: base-files
-version: 0.83
-source: files/base-files 3be2a7d36018b66ebaaa1763cb35169014621841482a2c80c52bd080fa11f2a0
+version: 0.84
+source: files/base-files 8dacb04b44f8a7c4ec0f830af16a0e1f54a1a02ee2bbbff1140c7796aa9e30b5
 option: keep-empty-dirs=yes
 build:
 cd $DEST
@@ -1618,7 +1651,7 @@ process.
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/base-files.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/base-files-0.83.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/base-files-0.84.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -1651,7 +1684,7 @@ Other files
     line `setting locale` writes; `C.UTF-8` without it), the mask 022 and the prompt.
 
 `/etc/os-release`
-:   the name and version of the system (`ConfOS`, `0.83`) for programs that ask for them.
+:   the name and version of the system (`ConfOS`, `0.84`) for programs that ask for them.
 
 `/etc/fstab`
 :   holds only a comment: the file systems are mounted by `/etc/rc.boot`, not from this table.
@@ -1681,7 +1714,7 @@ network programs). It is a data package: nothing is compiled.
 
 ### The recipe
 
-`recipes/iana-etc.recipe`, release 0.83:
+`recipes/iana-etc.recipe`, release 0.84:
 
 ```
 name: iana-etc
@@ -1745,26 +1778,26 @@ so `ld.so FILE` and `LD_PRELOAD` with a saved file fail there (EXECUTORS.md, mec
 
 | | |
 |---|---|
-| Build time | 2.2 BU |
-| Source | `glibc-2.44.tar.xz`, 19.7 MiB, SHA-256 `37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667`; `glibc-fhs-1.patch`, 2.7 KiB, SHA-256 `643552db030e2f2d7ffde4f558e0f5f83d3fabf34a2e0e56ebdb49750ac27b0d`; `glibc-2.44-upstream_fixes-1.patch`, 171 KiB, SHA-256 `500567ff0a22e295bfe3b55e9b397796f71a19f01e1ff7fb29c9189482ee1809` (19.8 MiB together) |
+| Build time | 3.0 BU |
+| Source | `glibc-2.44.tar.xz`, 19.7 MiB, SHA-256 `37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667`; `glibc-fhs-1.patch`, 2.7 KiB, SHA-256 `643552db030e2f2d7ffde4f558e0f5f83d3fabf34a2e0e56ebdb49750ac27b0d`; `glibc-2.44-upstream_fixes-5.patch`, 440 KiB, SHA-256 `9fcd6ff3a06fc61f0f8807ba1c46f4445ef5821adc8662d6d7a74d783bb79748` (20.1 MiB together) |
 | Installed | 70.5 MiB in 1414 files |
 | Needs at build time | `linux-headers` |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/glibc.recipe`, release 0.83:
+`recipes/glibc.recipe`, release 0.84:
 
 ```
 name: glibc
 version: 2.44
 source: glibc-2.44.tar.xz 37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667
 source: glibc-fhs-1.patch 643552db030e2f2d7ffde4f558e0f5f83d3fabf34a2e0e56ebdb49750ac27b0d
-source: glibc-2.44-upstream_fixes-1.patch 500567ff0a22e295bfe3b55e9b397796f71a19f01e1ff7fb29c9189482ee1809
+source: glibc-2.44-upstream_fixes-5.patch 9fcd6ff3a06fc61f0f8807ba1c46f4445ef5821adc8662d6d7a74d783bb79748
 needs: linux-headers
 build:
 patch -Np1 -i $SOURCES/glibc-fhs-1.patch
-patch -Np1 -i $SOURCES/glibc-2.44-upstream_fixes-1.patch
+patch -Np1 -i $SOURCES/glibc-2.44-upstream_fixes-5.patch
 mkdir -v build
 cd build
 echo "rootsbindir=/usr/sbin" > configparms
@@ -1814,9 +1847,10 @@ Filesystem Hierarchy Standard does not have, by `/var/lib/nss_db` for the files 
 `-i FILE`
 :   read the patch from `FILE`.
 
-`patch -Np1 -i $SOURCES/glibc-2.44-upstream_fixes-1.patch` applies the second patch: changes taken from the
-upstream branch `release/2.44/master` after the 2.44 release. Its head names a crash of `tanh`, problems when glibc
-is built and installed with several parallel jobs, and steps done in the wrong order.
+`patch -Np1 -i $SOURCES/glibc-2.44-upstream_fixes-5.patch` applies the second patch: changes taken by Linux From
+Scratch from the upstream branch `release/2.44/master` after the 2.44 release, the stable branch of glibc 2.44. Its
+head names a crash of `tanh`, problems when glibc is built and installed with several parallel jobs, steps done in
+the wrong order, and fixes of security faults, each named by its CVE number.
 
 `mkdir -v build` and `cd build`: glibc must be built in a folder separate from its source. `-v` prints each folder
 made.
@@ -2079,6 +2113,9 @@ Other files
 
 ### Differences from Linux From Scratch 13.1
 
+- The second patch is `glibc-2.44-upstream_fixes-5.patch`, from the development version of Linux From Scratch,
+  instead of the `glibc-2.44-upstream_fixes-1.patch` of 13.1: it fixes faults named by security advisories of 13.1
+  (section 1.2).
 - `echo "rootsbindir=/usr/sbin" > configparms` is not on the 13.1 page; stage 1 has the same line
   (`scripts/stage1-cross.sh`). Reason not recorded.
 - The test suite (`make check`) is not run (section 4.5).
@@ -2115,7 +2152,7 @@ pass the checks (BASE.md, reasons A and C): the line `setting timezone ZONE` nam
 
 ### The recipe
 
-`recipes/tzdata.recipe`, release 0.83:
+`recipes/tzdata.recipe`, release 0.84:
 
 ```
 name: tzdata
@@ -2203,7 +2240,7 @@ Other files
 - `tzselect` and the link `/etc/localtime` are not part of the build: `/etc/localtime` is rendered by `confos` from
   `setting timezone` (INTERFACE.md).
 
-## 8.8 zlib-1.3.2 {#pkg-zlib}
+## 8.8 zlib-1.4 {#pkg-zlib}
 
 zlib is a small library that compresses and decompresses data with the deflate method, the method of gzip and zip
 files. ConfOS needs it to build its own packages (BASE.md, reason P): binutils, gcc, python, openssl and curl use it.
@@ -2212,19 +2249,19 @@ Its recipe is the shortest example of the usual pattern: configure, compile, ins
 | | |
 |---|---|
 | Build time | less than 0.1 BU |
-| Source | `zlib-1.3.2.tar.gz`, 1.4 MiB, SHA-256 `bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16` |
-| Installed | 252 KiB in 4 files |
+| Source | `zlib-1.4.tar.gz`, 1.4 MiB, SHA-256 `02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584` |
+| Installed | 254 KiB in 4 files |
 | Needs at build time | only the build set (see 8.1) |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/zlib.recipe`, release 0.83:
+`recipes/zlib.recipe`, release 0.84:
 
 ```
 name: zlib
-version: 1.3.2
-source: zlib-1.3.2.tar.gz bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16
+version: 1.4
+source: zlib-1.4.tar.gz 02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
 build:
 ./configure --prefix=/usr
 make
@@ -2250,7 +2287,7 @@ rm -f $DEST/usr/lib/libz.a
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/zlib.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/zlib-1.3.2.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/zlib-1.4.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -2261,7 +2298,7 @@ Installed programs
 :   none
 
 Installed libraries
-:   libz.so.1.3.2, with the links libz.so and libz.so.1
+:   libz.so.1.4, with the links libz.so and libz.so.1
 
 Installed folders
 :   `/usr/lib/pkgconfig`
@@ -2279,6 +2316,8 @@ Other files
 
 ### Differences from Linux From Scratch 13.1
 
+- The version is 1.4, not the 1.3.2 of Linux From Scratch 13.1: the version that fixes a fault named by a security
+  advisory of 13.1 (section 1.2).
 - The test (`make check`) is not run (section 4.5).
 - Otherwise the commands are those of the book, installed into `$DEST` (see 8.1).
 
@@ -2299,7 +2338,7 @@ its two Makefiles are used directly.
 
 ### The recipe
 
-`recipes/bzip2.recipe`, release 0.83:
+`recipes/bzip2.recipe`, release 0.84:
 
 ```
 name: bzip2
@@ -2417,7 +2456,7 @@ Other files
 - `make install` gets `PREFIX=$DEST/usr` and the copies and links go into `$DEST` (see 8.1).
 - Nothing else differs; the self-test inside `make` runs in both.
 
-## 8.10 xz-5.8.3 {#pkg-xz}
+## 8.10 xz-5.8.4 {#pkg-xz}
 
 xz compresses with the LZMA2 method, which gives smaller files than gzip and bzip2; it also reads the older `.lzma`
 format. The package has the programs and the library `liblzma`. ConfOS needs it to build its own packages and to
@@ -2427,19 +2466,19 @@ tar archive compressed with xz through liblzma.
 | | |
 |---|---|
 | Build time | 0.2 BU |
-| Source | `xz-5.8.3.tar.xz`, 1.5 MiB, SHA-256 `fff1ffcf2b0da84d308a14de513a1aa23d4e9aa3464d17e64b9714bfdd0bbfb6` |
+| Source | `xz-5.8.4.tar.xz`, 1.5 MiB, SHA-256 `4ce24038fd4221e0d13bc1a2de7a4db56e90b92b3bf75321f6c14be73f65de4b` |
 | Installed | 638 KiB in 25 files |
 | Needs at build time | only the build set (see 8.1) |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/xz.recipe`, release 0.83:
+`recipes/xz.recipe`, release 0.84:
 
 ```
 name: xz
-version: 5.8.3
-source: xz-5.8.3.tar.xz fff1ffcf2b0da84d308a14de513a1aa23d4e9aa3464d17e64b9714bfdd0bbfb6
+version: 5.8.4
+source: xz-5.8.4.tar.xz 4ce24038fd4221e0d13bc1a2de7a4db56e90b92b3bf75321f6c14be73f65de4b
 build:
 ./configure --prefix=/usr --disable-static --disable-nls
 make
@@ -2466,7 +2505,7 @@ make DESTDIR=$DEST install
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/xz.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/xz-5.8.3.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/xz-5.8.4.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -2479,7 +2518,7 @@ Installed programs
     xzless), lzmore (to xzmore)
 
 Installed libraries
-:   liblzma.so.5.8.3, with the links liblzma.so and liblzma.so.5
+:   liblzma.so.5.8.4, with the links liblzma.so and liblzma.so.5
 
 Installed folders
 :   `/usr/include/lzma`
@@ -2519,8 +2558,10 @@ Other files
 
 ### Differences from Linux From Scratch 13.1
 
+- The version is 5.8.4, not the 5.8.3 of Linux From Scratch 13.1: the version that fixes a fault named by a
+  security advisory of 13.1 (section 1.2).
 - `--disable-nls` is added: no package of ConfOS has translations (BASE.md, gettext left out).
-- `--docdir=/usr/share/doc/xz-5.8.3` is left out: `confpkg` drops documentation (see 8.1).
+- `--docdir=/usr/share/doc/xz-5.8.4` is left out: `confpkg` drops documentation (see 8.1).
 - The test (`make check`) is not run (section 4.5).
 
 ## 8.11 zstd-1.5.7 {#pkg-zstd}
@@ -2540,7 +2581,7 @@ compressed with it.
 
 ### The recipe
 
-`recipes/zstd.recipe`, release 0.83:
+`recipes/zstd.recipe`, release 0.84:
 
 ```
 name: zstd
@@ -2627,7 +2668,7 @@ database. ConfOS needs it to build its own packages (BASE.md, reason P): libtool
 
 | | |
 |---|---|
-| Build time | 0.2 BU |
+| Build time | 0.1 BU |
 | Source | `file-5.48.tar.gz`, 2.6 MiB, SHA-256 `ed14656883b23a364b4057c05595d93252da9bc473d30106519519d0da141283` |
 | Installed | 10.5 MiB in 5 files |
 | Needs at build time | `zlib`, `bzip2`, `xz`, `zstd` |
@@ -2635,7 +2676,7 @@ database. ConfOS needs it to build its own packages (BASE.md, reason P): libtool
 
 ### The recipe
 
-`recipes/file.recipe`, release 0.83:
+`recipes/file.recipe`, release 0.84:
 
 ```
 name: file
@@ -2719,7 +2760,7 @@ libraries carry a `w` in their names, and links give the plain names.
 
 ### The recipe
 
-`recipes/ncurses.recipe`, release 0.83:
+`recipes/ncurses.recipe`, release 0.84:
 
 ```
 name: ncurses
@@ -2881,7 +2922,7 @@ the declaration does not record.
 
 ### The recipe
 
-`recipes/readline.recipe`, release 0.83:
+`recipes/readline.recipe`, release 0.84:
 
 ```
 name: readline
@@ -2997,7 +3038,7 @@ adds a guard: m4 refuses to read a file that the declaration does not record.
 
 | | |
 |---|---|
-| Build time | 0.8 BU |
+| Build time | 0.7 BU |
 | Source | `m4-1.4.21.tar.xz`, 2.0 MiB, SHA-256 `f25c6ab51548a73a75558742fb031e0625d6485fe5f9155949d6486a2408ab66`; the folder `files/guards` of the ConfOS tree, 25 KiB, SHA-256 (`confpkg treesum`) `201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131` |
 | Installed | 243 KiB in 1 file |
 | Needs at build time | only the build set (see 8.1) |
@@ -3005,7 +3046,7 @@ adds a guard: m4 refuses to read a file that the declaration does not record.
 
 ### The recipe
 
-`recipes/m4.recipe`, release 0.83:
+`recipes/m4.recipe`, release 0.84:
 
 ```
 name: m4
@@ -3099,7 +3140,7 @@ program files and a program on standard input are refused when the declaration d
 
 ### The recipe
 
-`recipes/bc.recipe`, release 0.83:
+`recipes/bc.recipe`, release 0.84:
 
 ```
 name: bc
@@ -3188,7 +3229,7 @@ splits input into tokens. ConfOS needs it to build its own packages (BASE.md, re
 
 | | |
 |---|---|
-| Build time | 0.2 BU |
+| Build time | 0.1 BU |
 | Source | `flex-2.6.4.tar.gz`, 1.4 MiB, SHA-256 `e87aae032bf07c26f85ac0ed3250998c37621d95f8bd748b31f15b33c45ee995` |
 | Installed | 472 KiB in 3 files |
 | Needs at build time | `m4` |
@@ -3196,7 +3237,7 @@ splits input into tokens. ConfOS needs it to build its own packages (BASE.md, re
 
 ### The recipe
 
-`recipes/flex.recipe`, release 0.83:
+`recipes/flex.recipe`, release 0.84:
 
 ```
 name: flex
@@ -3291,7 +3332,7 @@ configure scripts of nftables, iproute2 and curl find their libraries with it.
 
 ### The recipe
 
-`recipes/pkgconf.recipe`, release 0.83:
+`recipes/pkgconf.recipe`, release 0.84:
 
 ```
 name: pkgconf
@@ -3390,7 +3431,7 @@ build is the unit of time of this book: 1 BU.
 
 ### The recipe
 
-`recipes/binutils.recipe`, release 0.83:
+`recipes/binutils.recipe`, release 0.84:
 
 ```
 name: binutils
@@ -3575,7 +3616,7 @@ and nftables uses it.
 
 | | |
 |---|---|
-| Build time | 0.5 BU |
+| Build time | 0.4 BU |
 | Source | `gmp-6.3.0.tar.xz`, 2.0 MiB, SHA-256 `a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898` |
 | Installed | 776 KiB in 6 files |
 | Needs at build time | `m4` |
@@ -3583,7 +3624,7 @@ and nftables uses it.
 
 ### The recipe
 
-`recipes/gmp.recipe`, release 0.83:
+`recipes/gmp.recipe`, release 0.84:
 
 ```
 name: gmp
@@ -3677,7 +3718,7 @@ needs it.
 
 ### The recipe
 
-`recipes/mpfr.recipe`, release 0.83:
+`recipes/mpfr.recipe`, release 0.84:
 
 ```
 name: mpfr
@@ -3756,7 +3797,7 @@ it to build its own packages (BASE.md, reason P): gcc needs it.
 
 ### The recipe
 
-`recipes/mpc.recipe`, release 0.83:
+`recipes/mpc.recipe`, release 0.84:
 
 ```
 name: mpc
@@ -3831,7 +3872,7 @@ with it. This is why a `password` line of a declaration holds a crypt hash, neve
 
 ### The recipe
 
-`recipes/libxcrypt.recipe`, release 0.83:
+`recipes/libxcrypt.recipe`, release 0.84:
 
 ```
 name: libxcrypt
@@ -3931,7 +3972,7 @@ accounts come from the declaration (the Law, chapter 9).
 
 ### The recipe
 
-`recipes/shadow.recipe`, release 0.83:
+`recipes/shadow.recipe`, release 0.84:
 
 ```
 name: shadow
@@ -4173,7 +4214,7 @@ element tested in a condition as "0", which breaks the option tables of gcc 16.
 
 ### The recipe
 
-`recipes/gawk.recipe`, release 0.83:
+`recipes/gawk.recipe`, release 0.84:
 
 ```
 name: gawk
@@ -4287,7 +4328,7 @@ refuse it (the Law, chapter 9).
 
 | | |
 |---|---|
-| Build time | 13.2 BU |
+| Build time | 14.0 BU |
 | Source | `gcc-16.2.0.tar.xz`, 102.2 MiB, SHA-256 `e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e` |
 | Installed | 372.5 MiB in 1710 files |
 | Needs at build time | `binutils`, `gmp`, `mpfr`, `mpc`, `zlib`, `zstd` |
@@ -4295,7 +4336,7 @@ refuse it (the Law, chapter 9).
 
 ### The recipe
 
-`recipes/gcc.recipe`, release 0.83:
+`recipes/gcc.recipe`, release 0.84:
 
 ```
 name: gcc
@@ -4545,7 +4586,7 @@ sed script can run shell commands (the `e` command), so a script file is code: i
 
 ### The recipe
 
-`recipes/sed.recipe`, release 0.83:
+`recipes/sed.recipe`, release 0.84:
 
 ```
 name: sed
@@ -4626,7 +4667,7 @@ its skeleton files, so a skeleton given with `-S` is checked by the guard of m4 
 
 ### The recipe
 
-`recipes/bison.recipe`, release 0.83:
+`recipes/bison.recipe`, release 0.84:
 
 ```
 name: bison
@@ -4700,7 +4741,7 @@ and C). PCRE2 is not in the base, so grep is built without
 
 | | |
 |---|---|
-| Build time | 0.8 BU |
+| Build time | 0.7 BU |
 | Source | `grep-3.12.tar.xz`, 1.8 MiB, SHA-256 `2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9` |
 | Installed | 188 KiB in 3 files |
 | Needs at build time | only the tools of stages 1 and 2 |
@@ -4708,7 +4749,7 @@ and C). PCRE2 is not in the base, so grep is built without
 
 ### The recipe
 
-`recipes/grep.recipe`, release 0.83:
+`recipes/grep.recipe`, release 0.84:
 
 ```
 name: grep
@@ -4791,7 +4832,7 @@ own act, while running a saved file is allowed only for recorded files and opene
 
 ### The recipe
 
-`recipes/bash.recipe`, release 0.83:
+`recipes/bash.recipe`, release 0.84:
 
 ```
 name: bash
@@ -4898,7 +4939,7 @@ needs it because `autogen.sh` of apparmor runs `libtoolize` (BASE.md, reason P).
 
 | | |
 |---|---|
-| Build time | 0.2 BU |
+| Build time | 0.1 BU |
 | Source | `libtool-2.6.2.tar.xz`, 1.0 MiB, SHA-256 `2ef1067c16c97db930fd740cc9bc3d3ba9a583804ae5ac42cc3e8719e49e191e` |
 | Installed | 2.2 MiB in 57 files |
 | Needs at build time | `m4` |
@@ -4906,7 +4947,7 @@ needs it because `autogen.sh` of apparmor runs `libtoolize` (BASE.md, reason P).
 
 ### The recipe
 
-`recipes/libtool.recipe`, release 0.83:
+`recipes/libtool.recipe`, release 0.84:
 
 ```
 name: libtool
@@ -4983,7 +5024,7 @@ and the debugger gets a check of its own.
 
 | | |
 |---|---|
-| Build time | 1.8 BU |
+| Build time | 1.9 BU |
 | Source | `perl-5.44.0.tar.xz`, SHA-256 `505cf43912e9480495c344c70260452e32aa2a73c546a026b3f100053b23ce91`; the folder `files/guards`, tree checksum `201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131`; together 14.3 MiB |
 | Installed | 55.9 MiB in 1909 files |
 | Needs at build time | `zlib`, `bzip2` |
@@ -4991,7 +5032,7 @@ and the debugger gets a check of its own.
 
 ### The recipe
 
-`recipes/perl.recipe`, release 0.83:
+`recipes/perl.recipe`, release 0.84:
 
 ```
 name: perl
@@ -5207,7 +5248,7 @@ of the image run by the guarded perl, m4 and bash; one more guard closes the cac
 
 ### The recipe
 
-`recipes/autoconf.recipe`, release 0.83:
+`recipes/autoconf.recipe`, release 0.84:
 
 ```
 name: autoconf
@@ -5307,7 +5348,7 @@ Perl scripts and are covered by the guards of perl, m4 and bash (EXECUTORS.md).
 
 ### The recipe
 
-`recipes/automake.recipe`, release 0.83:
+`recipes/automake.recipe`, release 0.84:
 
 ```
 name: automake
@@ -5383,7 +5424,7 @@ no row for it.
 
 ### The recipe
 
-`recipes/autoconf-archive.recipe`, release 0.83:
+`recipes/autoconf-archive.recipe`, release 0.84:
 
 ```
 name: autoconf-archive
@@ -5436,7 +5477,7 @@ Other files
 - The package is not in Linux From Scratch 13.1. BASE.md keeps its 0.70 version; where its commands come from is
   not recorded.
 
-## 8.36 openssl-4.0.1 {#pkg-openssl}
+## 8.36 openssl-4.0.3 {#pkg-openssl}
 
 OpenSSL is a library of cryptography and of the TLS protocol, with the `openssl` command line tool. The kernel build
 uses it for its certificates, python uses it for its `ssl` and `hashlib` modules, and curl for secure downloads
@@ -5445,20 +5486,20 @@ refused by the mount and by AppArmor (EXECUTORS.md).
 
 | | |
 |---|---|
-| Build time | 1.3 BU |
-| Source | `openssl-4.0.1.tar.gz`, 52.5 MiB, SHA-256 `2db3f3a0d6ea4b59e1f094ace2c8cd536dffb87cdc39084c5afa1e6f7f37dd09` |
-| Installed | 11.8 MiB in 159 files |
+| Build time | 1.4 BU |
+| Source | `openssl-4.0.3.tar.gz`, 52.7 MiB, SHA-256 `325b5c806167c13b40b1ffeadfe0248197c00eccc4cf123ec1e28d2d2fd216d9` |
+| Installed | 11.9 MiB in 159 files |
 | Needs at build time | `perl`, `zlib` |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/openssl.recipe`, release 0.83:
+`recipes/openssl.recipe`, release 0.84:
 
 ```
 name: openssl
-version: 4.0.1
-source: openssl-4.0.1.tar.gz 2db3f3a0d6ea4b59e1f094ace2c8cd536dffb87cdc39084c5afa1e6f7f37dd09
+version: 4.0.3
+source: openssl-4.0.3.tar.gz 325b5c806167c13b40b1ffeadfe0248197c00eccc4cf123ec1e28d2d2fd216d9
 needs: perl zlib
 build:
 ./config --prefix=/usr --openssldir=/etc/ssl --libdir=lib shared zlib-dynamic
@@ -5505,7 +5546,7 @@ thing.
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/openssl.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/openssl-4.0.1.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/openssl-4.0.3.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -5546,9 +5587,11 @@ Other files
 
 ### Differences from Linux From Scratch 13.1
 
+- The version is 4.0.3, not the 4.0.1 of Linux From Scratch 13.1: the version that fixes the faults named by two
+  security advisories of 13.1 (section 1.2).
 - `make INSTALL_LIBS= MANSUFFIX=ssl install` becomes `make INSTALL_LIBS= DESTDIR=$DEST install_sw install_ssldirs`:
   the documentation targets are not run, and the moving and copying of the documentation into
-  `/usr/share/doc/openssl-4.0.1` is left out. Documentation is not part of the base (BASE.md).
+  `/usr/share/doc/openssl-4.0.3` is left out. Documentation is not part of the base (BASE.md).
 - The test suite (`make test`) is not run (section 4.5).
 
 ## 8.37 curl-8.23.0 {#pkg-curl}
@@ -5559,7 +5602,7 @@ source carries a guard.
 
 | | |
 |---|---|
-| Build time | 0.6 BU |
+| Build time | 0.5 BU |
 | Source | `curl-8.23.0.tar.xz`, SHA-256 `8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5`; the folder `files/guards`, tree checksum `201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131`; together 2.9 MiB |
 | Installed | 1.5 MiB in 18 files |
 | Needs at build time | `openssl`, `zlib`, `zstd` |
@@ -5567,7 +5610,7 @@ source carries a guard.
 
 ### The recipe
 
-`recipes/curl.recipe`, release 0.83:
+`recipes/curl.recipe`, release 0.84:
 
 ```
 name: curl
@@ -5682,7 +5725,7 @@ only one part of it, `libelf`, the library that reads and writes ELF files: the 
 
 ### The recipe
 
-`recipes/elfutils.recipe`, release 0.83:
+`recipes/elfutils.recipe`, release 0.84:
 
 ```
 name: elfutils
@@ -5784,7 +5827,7 @@ A).
 
 ### The recipe
 
-`recipes/libffi.recipe`, release 0.83:
+`recipes/libffi.recipe`, release 0.84:
 
 ```
 name: libffi
@@ -5863,7 +5906,7 @@ deprecated (BASE.md, reason A).
 
 ### The recipe
 
-`recipes/mpdecimal.recipe`, release 0.83:
+`recipes/mpdecimal.recipe`, release 0.84:
 
 ```
 name: mpdecimal
@@ -5923,7 +5966,7 @@ Other files
 - The tests (`make check_local`) are not run (section 4.5).
 - `make install` becomes `make DESTDIR=$DEST install` (see 8.1).
 
-## 8.41 python-3.14.7 {#pkg-python}
+## 8.41 python-3.14.10 {#pkg-python}
 
 Python is a programming language and its interpreter with a large standard library. The tools of ConfOS itself,
 `confpkg`, `confos-assemble` and `confos`, are written in Python, so the system needs it to apply its declaration
@@ -5934,19 +5977,19 @@ files, compiled `.pyc` files), so its source carries the largest guard of the ba
 | | |
 |---|---|
 | Build time | 1.4 BU |
-| Source | `Python-3.14.7.tar.xz`, SHA-256 `3b48dac8fb59f62eaa67ac83c1eb12bda1b7a08406dd286e252c11a66be27f81`; `Python-3.14.7-openssl_4-1.patch`, SHA-256 `707a0c457192ac2f3b5b8a51481bc5ebd12db22d57c1dbe0256138ee6e070792`; the folder `files/guards`, tree checksum `201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131`; together 23.0 MiB |
-| Installed | 29.2 MiB in 1077 files |
+| Source | `Python-3.14.10.tar.xz`, SHA-256 `de414a57119abef52784d8993e341d53aed635fc2b05c2607d9f98a2c5b72032`; `Python-3.14.7-openssl_4-1.patch`, SHA-256 `707a0c457192ac2f3b5b8a51481bc5ebd12db22d57c1dbe0256138ee6e070792`; the folder `files/guards`, tree checksum `201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131`; together 23.2 MiB |
+| Installed | 29.4 MiB in 1078 files |
 | Needs at build time | `zlib`, `bzip2`, `xz`, `libffi`, `openssl`, `ncurses`, `readline`, `mpdecimal` |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/python.recipe`, release 0.83:
+`recipes/python.recipe`, release 0.84:
 
 ```
 name: python
-version: 3.14.7
-source: Python-3.14.7.tar.xz 3b48dac8fb59f62eaa67ac83c1eb12bda1b7a08406dd286e252c11a66be27f81
+version: 3.14.10
+source: Python-3.14.10.tar.xz de414a57119abef52784d8993e341d53aed635fc2b05c2607d9f98a2c5b72032
 source: Python-3.14.7-openssl_4-1.patch 707a0c457192ac2f3b5b8a51481bc5ebd12db22d57c1dbe0256138ee6e070792
 source: files/guards 201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131
 needs: zlib bzip2 xz libffi openssl ncurses readline mpdecimal
@@ -5964,7 +6007,8 @@ rm -rf $DEST/usr/lib/python3.14/test $DEST/usr/lib/python3.14/idlelib/idle_test
 
 `patch -Np1 -i $SOURCES/Python-3.14.7-openssl_4-1.patch` applies changes taken from the Python developers that let
 the `ssl` module build and work with OpenSSL 4.0 (the patch's own header: "Fix build failure and runtime issues
-with OpenSSL 4.0").
+with OpenSSL 4.0"). The patch was made for Python 3.14.7, the version of Linux From Scratch 13.1; it applies to
+3.14.10 unchanged.
 
 `-N`
 :   skip a part that seems to be applied already, instead of reversing it.
@@ -6037,7 +6081,7 @@ Python and of IDLE (`-r`: with their content; `-f`: no error if missing). The re
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/python.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/python-3.14.7.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/python-3.14.10.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -6057,7 +6101,7 @@ Installed folders
 :   /usr/include/python3.14, /usr/lib/python3.14
 
 Other files
-:   284 headers under /usr/include/python3.14; the standard library under /usr/lib/python3.14 (785 files in all,
+:   285 headers under /usr/include/python3.14; the standard library under /usr/lib/python3.14 (785 files in all,
     the extension modules included, with `_confos.py` from the guard and the build files in `config-3.14-x86_64-linux-gnu`); `python-3.14.pc`,
     `python-3.14-embed.pc` and their `python3` links in /usr/lib/pkgconfig.
 
@@ -6084,6 +6128,8 @@ Other files
 
 ### Differences from Linux From Scratch 13.1
 
+- The version is 3.14.10, not the 3.14.7 of Linux From Scratch 13.1: the version with the fixes named by security
+  advisories of 13.1 that the 3.14 series has (section 1.2). The OpenSSL 4 patch of 13.1 is kept.
 - The patch is read from `$SOURCES` instead of `..`: the sources of a recipe are in `$SOURCES` (see 8.1).
 - Added the guard line `guard.py python`: the Law (EXECUTORS.md, rows python3).
 - `--with-system-expat` is dropped: expat is not in the base; python uses its bundled expat (BASE.md).
@@ -6114,7 +6160,7 @@ of the tool in the tree; from this page on, the system also has the tool as an i
 
 ### The recipe
 
-`recipes/confpkg.recipe`, release 0.83:
+`recipes/confpkg.recipe`, release 0.84:
 
 ```
 name: confpkg
@@ -6139,7 +6185,7 @@ package.
 `python3 test-confpkg ./confpkg` runs the tests of the tool against the copy being packaged. As the recipe's comment
 says, they check that the tool refuses bad archives: a missing member, a path with `..`, an absolute path, a special
 file, a member below a link, a file owned by another package, and more. If one test fails, the build stops. The log
-of 0.82 (the version of confpkg in release 0.83) shows every test as `PASS`.
+of 0.82 (the version of confpkg in release 0.84) shows every test as `PASS`.
 
 `install -Dm755 confpkg $DEST/usr/bin/confpkg` and the same for `confos-assemble` copy the two programs into
 `$DEST/usr/bin`.
@@ -6206,7 +6252,7 @@ ConfOS also takes its `hostname` program from here, because inetutils is not in 
 
 ### The recipe
 
-`recipes/coreutils.recipe`, release 0.83:
+`recipes/coreutils.recipe`, release 0.84:
 
 ```
 name: coreutils
@@ -6574,7 +6620,7 @@ side. `configure` scripts use `cmp` and `diff`, and ConfOS uses them to compare 
 
 ### The recipe
 
-`recipes/diffutils.recipe`, release 0.83:
+`recipes/diffutils.recipe`, release 0.84:
 
 ```
 name: diffutils
@@ -6656,7 +6702,7 @@ recipes and the build scripts of many packages call `find` and `xargs` (reason P
 
 ### The recipe
 
-`recipes/findutils.recipe`, release 0.83:
+`recipes/findutils.recipe`, release 0.84:
 
 ```
 name: findutils
@@ -6750,7 +6796,7 @@ own packages: the sources that end in `.tar.gz` are unpacked with it (reason P i
 
 ### The recipe
 
-`recipes/gzip.recipe`, release 0.83:
+`recipes/gzip.recipe`, release 0.84:
 
 ```
 name: gzip
@@ -6855,7 +6901,7 @@ commands. So the source is changed first, so that make refuses a makefile that t
 
 ### The recipe
 
-`recipes/make.recipe`, release 0.83:
+`recipes/make.recipe`, release 0.84:
 
 ```
 name: make
@@ -6934,28 +6980,28 @@ Other files
 - `--disable-nls` is added: gettext is not in the base (`BASE.md`).
 - The test suite (`make check`, run as the user `tester`) is not run (see 4.5).
 
-## 8.48 patch-2.8 {#pkg-patch}
+## 8.48 patch-2.8.1 {#pkg-patch}
 
 Patch reads a list of differences (a patch file, as `diff` writes it) and applies it to the original files. ConfOS
-needs it to build its own packages: in release 0.83 the recipes of glibc and python apply patches with it (reason
+needs it to build its own packages: in release 0.84 the recipes of glibc and python apply patches with it (reason
 P in `BASE.md`).
 
 | | |
 |---|---|
 | Build time | 0.4 BU |
-| Source | `patch-2.8.tar.xz`, 886 KiB, SHA-256 `f87cee69eec2b4fcbf60a396b030ad6aa3415f192aa5f7ee84cad5e11f7f5ae3` |
+| Source | `patch-2.8.1.tar.xz`, 918 KiB, SHA-256 `3240c7959c5347c8ed347e3c4201c0337bf4240d5cf09d68889e58eeaba30e17` |
 | Installed | 193 KiB in 1 file |
 | Needs at build time | only the tools of stages 1 and 2 |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/patch.recipe`, release 0.83:
+`recipes/patch.recipe`, release 0.84:
 
 ```
 name: patch
-version: 2.8
-source: patch-2.8.tar.xz f87cee69eec2b4fcbf60a396b030ad6aa3415f192aa5f7ee84cad5e11f7f5ae3
+version: 2.8.1
+source: patch-2.8.1.tar.xz 3240c7959c5347c8ed347e3c4201c0337bf4240d5cf09d68889e58eeaba30e17
 build:
 ./configure --prefix=/usr
 make
@@ -6977,7 +7023,7 @@ The configure script of patch has no option for translations, so the recipe has 
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/patch.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/patch-2.8.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/patch-2.8.1.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -7003,6 +7049,8 @@ Other files
 
 ### Differences from Linux From Scratch 13.1
 
+- The version is 2.8.1, not the 2.8 of Linux From Scratch 13.1: the version that fixes a fault named by a security
+  advisory of 13.1 (section 1.2).
 - The test suite (`make check`) is not run (see 4.5).
 - Otherwise none: the commands are those of the book.
 
@@ -7014,7 +7062,7 @@ is compressed. ConfOS needs it to build its own packages: every source tarball i
 
 | | |
 |---|---|
-| Build time | 0.7 BU |
+| Build time | 0.8 BU |
 | Source | `tar-1.35.tar.xz`, 2.2 MiB, SHA-256 `4d62ff37342ec7aed748535323930c7cf94acf71c3591882b26a7ea50f3edc16` |
 | Installed | 561 KiB in 2 files |
 | Needs at build time | only the tools of stages 1 and 2 |
@@ -7022,7 +7070,7 @@ is compressed. ConfOS needs it to build its own packages: every source tarball i
 
 ### The recipe
 
-`recipes/tar.recipe`, release 0.83:
+`recipes/tar.recipe`, release 0.84:
 
 ```
 name: tar
@@ -7107,7 +7155,7 @@ pass the checks: `ps` and `sysctl`, the kernel-parameter tool of the checks (rea
 
 ### The recipe
 
-`recipes/procps-ng.recipe`, release 0.83:
+`recipes/procps-ng.recipe`, release 0.84:
 
 ```
 name: procps-ng
@@ -7248,7 +7296,7 @@ Other files
 - `--disable-nls` is added: gettext is not in the base (`BASE.md`).
 - The test suite (`make check`, run as the user `tester`) is not run (see 4.5).
 
-## 8.51 util-linux-2.42.2 {#pkg-util-linux}
+## 8.51 util-linux-2.42.4 {#pkg-util-linux}
 
 Util-linux is a large collection of system programs: mounting, disks and partitions, the login prompt, swap,
 terminals, processes and namespaces, and the libraries `libblkid`, `libfdisk`, `libmount`, `libsmartcols` and
@@ -7259,19 +7307,19 @@ other packages, and `mount` and `kill` for the checks.
 | | |
 |---|---|
 | Build time | 0.6 BU |
-| Source | `util-linux-2.42.2.tar.xz`, 10.2 MiB, SHA-256 `03a05d3adf9602ef128f2da05b84b3205ce60c351e5737c0370f74000679ce8a` |
-| Installed | 11.0 MiB in 242 files |
+| Source | `util-linux-2.42.4.tar.xz`, 10.2 MiB, SHA-256 `fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec` |
+| Installed | 11.2 MiB in 242 files |
 | Needs at build time | `ncurses`, `zlib` |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/util-linux.recipe`, release 0.83:
+`recipes/util-linux.recipe`, release 0.84:
 
 ```
 name: util-linux
-version: 2.42.2
-source: util-linux-2.42.2.tar.xz 03a05d3adf9602ef128f2da05b84b3205ce60c351e5737c0370f74000679ce8a
+version: 2.42.4
+source: util-linux-2.42.4.tar.xz fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec
 needs: ncurses zlib
 build:
 ./configure --bindir=/usr/bin --libdir=/usr/lib --runstatedir=/run --sbindir=/usr/sbin \
@@ -7339,7 +7387,7 @@ base because it cannot be closed. See the Law, chapter 9.
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/util-linux.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/util-linux-2.42.2.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/util-linux-2.42.4.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -7706,11 +7754,13 @@ Other files
 
 ### Differences from Linux From Scratch 13.1
 
+- The version is 2.42.4, not the 2.42.2 of Linux From Scratch 13.1: the version that fixes the faults named by a
+  security advisory of 13.1 (section 1.2).
 - `--without-systemd --without-systemdsystemunitdir` are added: systemd support needs libsystemd, and ConfOS has
   no units (`BASE.md`, release 0.80 table).
 - `--disable-nls` is added: gettext is not in the base (`BASE.md`).
 - `--disable-makeinstall-chown` is added: reason not recorded.
-- `--docdir=/usr/share/doc/util-linux-2.42.2` is dropped: confpkg removes documentation (see 8.1).
+- `--docdir=/usr/share/doc/util-linux-2.42.4` is dropped: confpkg removes documentation (see 8.1).
 - The tests (`tests/run.sh`, and `make -k check` as the user `tester` after `touch /etc/fstab`) are not run
   (see 4.5).
 - `scriptlive` is removed after the installation: the reason is in the recipe and in `EXECUTORS.md` (see above).
@@ -7724,7 +7774,7 @@ declaration: `mke2fs -d` makes the system and the data partitions from a folder,
 
 | | |
 |---|---|
-| Build time | 0.4 BU |
+| Build time | 0.3 BU |
 | Source | `e2fsprogs-1.47.4.tar.gz`, 9.6 MiB, SHA-256 `2cec05f39c20ee621f14926195664e66e6017190ac8e4bbdb16d86082e43c5da`; `files/guards` (a folder of the ConfOS tree), 25 KiB, tree checksum `201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131` |
 | Installed | 2.2 MiB in 51 files |
 | Needs at build time | `util-linux` |
@@ -7732,7 +7782,7 @@ declaration: `mke2fs -d` makes the system and the data partitions from a folder,
 
 ### The recipe
 
-`recipes/e2fsprogs.recipe`, release 0.83:
+`recipes/e2fsprogs.recipe`, release 0.84:
 
 ```
 name: e2fsprogs
@@ -7936,7 +7986,7 @@ iproute2 and nftables (reason B in `BASE.md`).
 
 ### The recipe
 
-`recipes/libmnl.recipe`, release 0.83:
+`recipes/libmnl.recipe`, release 0.84:
 
 ```
 name: libmnl
@@ -8011,7 +8061,7 @@ the checks: at boot `rc.boot` brings the interfaces up and gives them the addres
 
 ### The recipe
 
-`recipes/iproute2.recipe`, release 0.83:
+`recipes/iproute2.recipe`, release 0.84:
 
 ```
 name: iproute2
@@ -8146,7 +8196,7 @@ nftables (reason C in `BASE.md`).
 
 ### The recipe
 
-`recipes/libnftnl.recipe`, release 0.83:
+`recipes/libnftnl.recipe`, release 0.84:
 
 ```
 name: libnftnl
@@ -8213,7 +8263,7 @@ the declaration with `nft -f` (`files/confos/confos`).
 
 | | |
 |---|---|
-| Build time | 0.2 BU |
+| Build time | 0.1 BU |
 | Source | `nftables-1.1.7.tar.xz`, 1.0 MiB, SHA-256 `a6fbf060d8d4fff001517a2b94f356bb4366bfbf0ba366366f9d27cc38caa58f` |
 | Installed | 1.1 MiB in 19 files |
 | Needs at build time | `libmnl`, `libnftnl`, `gmp`, `readline` |
@@ -8221,7 +8271,7 @@ the declaration with `nft -f` (`files/confos/confos`).
 
 ### The recipe
 
-`recipes/nftables.recipe`, release 0.83:
+`recipes/nftables.recipe`, release 0.84:
 
 ```
 name: nftables
@@ -8321,7 +8371,7 @@ declaration.
 
 ### The recipe
 
-`recipes/dropbear.recipe`, release 0.83:
+`recipes/dropbear.recipe`, release 0.84:
 
 ```
 name: dropbear
@@ -8426,7 +8476,7 @@ and the rules come only from `/etc/sudoers` and from `file` lines of the declara
 
 ### The recipe
 
-`recipes/sudo.recipe`, release 0.83:
+`recipes/sudo.recipe`, release 0.84:
 
 ```
 name: sudo
@@ -8583,7 +8633,7 @@ mechanism A; `files/confos/confos`).
 
 ### The recipe
 
-`recipes/apparmor.recipe`, release 0.83:
+`recipes/apparmor.recipe`, release 0.84:
 
 ```
 name: apparmor
@@ -8701,7 +8751,7 @@ to apply the declaration: `mksquashfs` makes the read-only image of the root of 
 
 ### The recipe
 
-`recipes/squashfs-tools.recipe`, release 0.83:
+`recipes/squashfs-tools.recipe`, release 0.84:
 
 ```
 name: squashfs-tools
@@ -8808,7 +8858,7 @@ it (reason A in `BASE.md`; `tools/confos-assemble` runs `mformat`, `mmd` and `mc
 
 ### The recipe
 
-`recipes/mtools.recipe`, release 0.83:
+`recipes/mtools.recipe`, release 0.84:
 
 ```
 name: mtools
@@ -8975,7 +9025,7 @@ it. ConfOS builds GRUB for 64-bit UEFI only.
 
 ### The recipe
 
-`recipes/grub.recipe`, release 0.83:
+`recipes/grub.recipe`, release 0.84:
 
 ```
 name: grub
@@ -9148,7 +9198,7 @@ Other files
 - `option: strip=no` keeps the debugging information: reason not recorded.
 - The book writes `unset {C,CPP,CXX,LD}FLAGS`; the recipe names the same four variables one by one.
 
-## 8.63 linux-7.1.8 {#pkg-linux}
+## 8.63 linux-7.3.4 {#pkg-linux}
 
 Linux is the kernel: it drives the hardware, runs the processes and provides the file systems, the network, the
 packet filter and AppArmor. ConfOS needs it to boot (reason B in `BASE.md`). Everything is built into the kernel;
@@ -9158,20 +9208,20 @@ ext4 and FAT, AppArmor as the default security module, nf_tables, namespaces, th
 
 | | |
 |---|---|
-| Build time | 4.5 BU |
-| Source | `linux-7.1.8.tar.xz`, 151.1 MiB, SHA-256 `ff01dcb449279d5b4cfccdb01fee639cf5ff1803f1749a77844dd33915422c49`; `files/linux` (a folder of the ConfOS tree), 3 KiB, tree checksum `adbc635945c2b7f12e9b00b4e65bfd4277650fccfbc67d9f83ac36aa02c62fa0` |
-| Installed | 14.9 MiB in 3 files |
+| Build time | 5.3 BU |
+| Source | `linux-7.3.4.tar.xz`, 154.9 MiB, SHA-256 `b11b6df8295e8e991ff040b71aaa4994a8b55caa23b6b092907f195b5840fd1f`; `files/linux` (a folder of the ConfOS tree), 3 KiB, tree checksum `adbc635945c2b7f12e9b00b4e65bfd4277650fccfbc67d9f83ac36aa02c62fa0` |
+| Installed | 15.0 MiB in 3 files |
 | Needs at build time | `bc`, `flex`, `bison`, `elfutils`, `openssl`, `perl` |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/linux.recipe`, release 0.83:
+`recipes/linux.recipe`, release 0.84:
 
 ```
 name: linux
-version: 7.1.8
-source: linux-7.1.8.tar.xz ff01dcb449279d5b4cfccdb01fee639cf5ff1803f1749a77844dd33915422c49
+version: 7.3.4
+source: linux-7.3.4.tar.xz b11b6df8295e8e991ff040b71aaa4994a8b55caa23b6b092907f195b5840fd1f
 source: files/linux adbc635945c2b7f12e9b00b4e65bfd4277650fccfbc67d9f83ac36aa02c62fa0
 needs: bc flex bison elfutils openssl perl
 option: strip=no
@@ -9229,7 +9279,7 @@ appear in `.config` exactly. Otherwise the build stops with "kernel option not i
     and `host` (`kbuild.rst`).
 
 `release=$(make -s kernelrelease)` stores the release string of the kernel in the variable `release`:
-`7.1.8-confos`, the version with the suffix `-confos` from `CONFIG_LOCALVERSION` in `confos.config`.
+`7.3.4-confos`, the version with the suffix `-confos` from `CONFIG_LOCALVERSION` in `confos.config`.
 
 `install -Dm644 arch/x86/boot/bzImage $DEST/boot/vmlinuz-$release` copies the kernel image into the package.
 
@@ -9242,7 +9292,7 @@ kernel when it makes a generation (`files/confos/confos`).
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/linux.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/linux-7.1.8.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/linux-7.3.4.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -9259,37 +9309,40 @@ Installed folders
 :   none of its own: files under `/boot`
 
 Other files
-:   `/boot/vmlinuz-7.1.8-confos` (the kernel), `/boot/config-7.1.8-confos` (its configuration),
+:   `/boot/vmlinuz-7.3.4-confos` (the kernel), `/boot/config-7.3.4-confos` (its configuration),
     `/boot/kernel-release`
 
 #### Short descriptions
 
-`vmlinuz-7.1.8-confos`
+`vmlinuz-7.3.4-confos`
 :   the compressed kernel image, which GRUB loads.
 
-`config-7.1.8-confos`
+`config-7.3.4-confos`
 :   the configuration the kernel was built with.
 
 `kernel-release`
-:   the release string, `7.1.8-confos`.
+:   the release string, `7.3.4-confos`.
 
 ### Differences from Linux From Scratch 13.1
 
 The book builds the kernel in chapter 10 (section 10.3), not in chapter 8.
 
+- The version is 7.3.4, not the 7.1.8 of Linux From Scratch 13.1: the version that fixes a fault named by a
+  security advisory of 13.1 (section 1.2). The configuration `files/linux/confos.config` is the same; every line of
+  it is in effect on 7.3.4 (the recipe checks this).
 - The configuration is made from `make defconfig` and the fragment `files/linux/confos.config`, merged and
   checked by the recipe, instead of `make menuconfig`: reason not recorded.
 - Only `bzImage` is built, and there is no `make modules_install`: everything is built in and the system has no
   loadable modules (`BASE.md`; kmod is left out for that reason).
-- The kernel is named `vmlinuz-7.1.8-confos` (from `CONFIG_LOCALVERSION`) instead of
-  `vmlinuz-7.1.8-lfs-13.1-systemd`, and it is installed into the package, not copied into a mounted `/boot`.
+- The kernel is named `vmlinuz-7.3.4-confos` (from `CONFIG_LOCALVERSION`) instead of
+  `vmlinuz-7.3.4-lfs-13.1-systemd`, and it is installed into the package, not copied into a mounted `/boot`.
 - `System.map` is not installed: reason not recorded.
 - The kernel documentation is not copied to `/usr/share/doc`: documentation is not part of the base (`BASE.md`).
 - `/boot/kernel-release` is added: `confos` reads it (see above).
 - The build date and the user and host names are fixed (`KBUILD_BUILD_*`): reason not recorded beyond what the
   variables do.
 
-## 8.64 confos-0.83 {#pkg-confos}
+## 8.64 confos-0.84 {#pkg-confos}
 
 `confos` is a program of ConfOS itself, written in Python: it makes the computer what the declaration says.
 `confos check` validates a declaration, `confos apply` builds the packages it names and a new generation and
@@ -9300,19 +9353,19 @@ the tool of the Law, explained in chapter 9. ConfOS needs it to apply the declar
 | | |
 |---|---|
 | Build time | less than 0.1 BU |
-| Source | `files/confos` (a folder of the ConfOS tree), 55 KiB, tree checksum `b44eaf03690f49a468d7e3b015fb86cc00e291d5074fb06e3fdbd77e22ac81e6`; `tools` (a folder of the ConfOS tree), 51 KiB, tree checksum `58fdd61ef5dd41816d0c7ab926424185eff2aeabef8fd5360faf206c1a7f7f3d` |
+| Source | `files/confos` (a folder of the ConfOS tree), 55 KiB, tree checksum `feee1625d49380704dd7baccf6985c1f8d6825dd3589c314253f55fd35f770d3`; `tools` (a folder of the ConfOS tree), 51 KiB, tree checksum `58fdd61ef5dd41816d0c7ab926424185eff2aeabef8fd5360faf206c1a7f7f3d` |
 | Installed | 55 KiB in 1 file |
 | Needs at build time | `python`, `confpkg`, `apparmor`, `nftables`, `squashfs-tools`, `util-linux` |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/confos.recipe`, release 0.83:
+`recipes/confos.recipe`, release 0.84:
 
 ```
 name: confos
-version: 0.83
-source: files/confos b44eaf03690f49a468d7e3b015fb86cc00e291d5074fb06e3fdbd77e22ac81e6
+version: 0.84
+source: files/confos feee1625d49380704dd7baccf6985c1f8d6825dd3589c314253f55fd35f770d3
 source: tools 58fdd61ef5dd41816d0c7ab926424185eff2aeabef8fd5360faf206c1a7f7f3d
 needs: python confpkg apparmor nftables squashfs-tools util-linux
 build:
@@ -9336,7 +9389,7 @@ lines as `confos apply` does. If a test fails, the build stops.
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/confos.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/confos-0.83.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/confos-0.84.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -9367,11 +9420,13 @@ Other files
 
 - Not in Linux From Scratch 13.1: a program of ConfOS itself (`BASE.md`).
 
-## 8.65 confos-boot-0.82 {#pkg-confos-boot}
+## 8.65 confos-boot-0.84 {#pkg-confos-boot}
 
 Confos-boot holds the boot of ConfOS, all of it our own: process 1 (`confos-init`), the boot and shutdown scripts,
 the initramfs, and the GRUB image for UEFI. ConfOS needs it to boot (reason B in `BASE.md`). It is the last package
-of stage 3. Its version stays 0.82 in release 0.83. Since 0.82 the boot script starts the SSH server before it waits for the services, reports a service
+of stage 3. In release 0.84 it is built again, as 0.84, from the same files as 0.82: the program of its initramfs
+is linked statically against the C library (`-static` below), so it must take in the corrected glibc of this
+release (8.6). Since 0.82 the boot script starts the SSH server before it waits for the services, reports a service
 that does not stay up, and leaves the address of a `network IFACE dhcp` line to the DHCP client.
 
 | | |
@@ -9384,11 +9439,11 @@ that does not stay up, and leaves the address of a `network IFACE dhcp` line to 
 
 ### The recipe
 
-`recipes/confos-boot.recipe`, release 0.83:
+`recipes/confos-boot.recipe`, release 0.84:
 
 ```
 name: confos-boot
-version: 0.82
+version: 0.84
 source: files/confos-boot c2ccee953bb66c1b4fed920c2190fa878dc6e157e0456cd15074e3be6a427284
 needs: grub python util-linux shadow
 build:
@@ -9479,7 +9534,7 @@ that the same input gives the same bytes (`mkcpio.py`). The initramfs finds the 
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/confos-boot.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/confos-boot-0.82.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/confos-boot-0.84.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -9548,7 +9603,7 @@ accounts, the network, the host name, the time zone, the start scripts. In ConfO
 hand. Everything the computer has and obeys is named by a line of one text, the declaration, and `confos apply` makes
 the system from it. Chapter 10 then makes the first disk from a declaration in the same way.
 
-This chapter is the reference of the declaration of ConfOS 0.83: every kind of line, how a declaration is checked
+This chapter is the reference of the declaration of ConfOS 0.84: every kind of line, how a declaration is checked
 and applied, and how the system refuses what no line records. The words are those of *What is ConfOS*: a
 **declaration** is the text that describes the computer; a **line** names one thing; to **apply** is to bring the
 computer into conformity with the declaration; the declaration **in force** is the one applied last and reported as
@@ -9567,7 +9622,7 @@ the same thing twice, for example two `account` lines for the same name, is an e
 
 Two lines are about the declaration itself:
 
-`base 0.83`
+`base 0.84`
 :   Required, exactly once. It names the release whose recipes and rules apply. A `package` line names a program and
     a version; together with the `base` line it pins the recipe and the sources from which that program is built.
     The computer keeps the tree of that release on its system partition. A second form,
@@ -9592,8 +9647,8 @@ without them the system cannot boot or apply anything.
 
 `package NAME VERSION`
 :   Install the program built from the recipe `recipes/NAME.recipe` of the release named by the `base` line, which
-    must have that version. `package python 3.14.7` gives Python, built from `Python-3.14.7.tar.xz` by the recipe
-    of 0.83, and nothing else that no line names.
+    must have that version. `package python 3.14.10` gives Python, built from `Python-3.14.10.tar.xz` by the recipe
+    of 0.84, and nothing else that no line names.
 
 `package NAME VERSION RECIPE SHA256`
 :   Install a program of your own, built from `RECIPE`, a recipe file below the folder of the declaration, whose
@@ -9869,7 +9924,7 @@ ssh tester@HOST 'OPEN=/home/tester/work bash -s' < scripts/law-tests.sh
 ssh root@HOST   'OPEN=/root/work bash -s'        < scripts/law-tests.sh
 ```
 
-On ConfOS 0.83 (as on 0.81 and 0.82) every row printed `outside=refused`, and every row with a positive control `inside=ran`: 75 rows as
+On ConfOS 0.84 (as on 0.81, 0.82 and 0.83) every row printed `outside=refused`, and every row with a positive control `inside=ran`: 75 rows as
 the user and 74 as root. A program that could not be closed in this way was left out of the base (`scriptlive` of
 util-linux, for example).
 
@@ -9893,11 +9948,11 @@ The ConfOS tree has a declaration of the whole base, `declarations/base.conf`, w
 first disk. It reads, from top to bottom:
 
 ```
-base 0.83
-package linux-headers 7.1.8
-package base-files 0.83
+base 0.84
+package linux-headers 7.3.4
+package base-files 0.84
 ...                                  (one line for each of the 63 packages of chapter 8)
-package confos-boot 0.82
+package confos-boot 0.84
 setting hostname confos
 setting timezone Etc/UTC
 setting locale C.UTF-8
@@ -9907,7 +9962,7 @@ file /etc/sudoers.d/tester 0440 57ffd9aff278fe5993a0ac2476083dc8b9eca94164369543
 include keys.conf
 ```
 
-- `base 0.83` and the 63 `package` lines: the whole base of chapter 8, each program in the version its recipe
+- `base 0.84` and the 63 `package` lines: the whole base of chapter 8, each program in the version its recipe
   built.
 - Three settings, all at their defaults, written so that they are visible.
 - The address that QEMU's user network gives a virtual machine, with its gateway (chapter 10 boots the disk there).
@@ -9997,7 +10052,7 @@ When the system is up, the serial log holds these lines:
 
 ```
 CONFOS READY <identity>
-CONFOS BOOT DONE 0.83
+CONFOS BOOT DONE 0.84
 confos login:
 ```
 
@@ -10006,7 +10061,7 @@ writes its own messages to the same serial console, and one of them can break in
 check of this book, once in four boots the log held `CONFOS BOOT DONE` followed at once by a kernel message, and
 the version never came. The line `CONFOS READY <identity>` comes first; a script that waits for the system should wait
 for that line, or, better, for `confos status` over SSH to print `APPLIED <identity>`, and not for the exact line
-`CONFOS BOOT DONE 0.83`. Log in with your key:
+`CONFOS BOOT DONE 0.84`. Log in with your key:
 
 ```
 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null tester@127.0.0.1
@@ -10018,7 +10073,7 @@ The machine makes a new host key at every boot, which is why the two `-o` option
 
 ## 10.4 A kernel for your own computer
 
-The kernel of the base (`recipes/linux.recipe`) is the default x86-64 configuration of Linux 7.1.8 with the options
+The kernel of the base (`recipes/linux.recipe`) is the default x86-64 configuration of Linux 7.3.4 with the options
 of `files/linux/confos.config` on top. It has everything built in: ConfOS has no loadable modules, so a driver the
 kernel needs must be part of the kernel itself. That configuration boots the virtual machine of section 10.3 and
 much ordinary PC hardware, but not every computer: a disk controller, a network card, a graphics card or a Wi-Fi chip
@@ -10050,11 +10105,11 @@ kernel which drivers it uses:
 `modinfo -F firmware DRIVER`
 :   The firmware files a driver may ask for.
 
-Each driver has a configuration option. To find it, look in the kernel source (`linux-7.1.8.tar.xz`) for the line
+Each driver has a configuration option. To find it, look in the kernel source (`linux-7.3.4.tar.xz`) for the line
 that builds the driver: for a driver named `e1000e`,
 
 ```
-grep -rn --include=Makefile 'e1000e' linux-7.1.8/drivers/ | grep obj-
+grep -rn --include=Makefile 'e1000e' linux-7.3.4/drivers/ | grep obj-
 ```
 
 prints a line `obj-$(CONFIG_E1000E) += e1000e/`: the option is `CONFIG_E1000E`. The live system's own configuration
@@ -10070,7 +10125,7 @@ the chip, each under its own licence.
 
 ### Your own kernel in the declaration
 
-In ConfOS 0.83 a kernel of your own is a recipe of your own beside the declaration, named on the `package linux` line
+In ConfOS 0.84 a kernel of your own is a recipe of your own beside the declaration, named on the `package linux` line
 with its SHA-256. The recipe below is the recipe of the base with one change: a third source, your own list of
 options, merged after the options of ConfOS and checked like them. The two files belong in the folder of the
 candidate declaration, `/data/confos/kernel/`. The system has no editor, so write them on the host, in a folder
@@ -10100,8 +10155,8 @@ your file):
 
 ```
 name: linux
-version: 7.1.8
-source: linux-7.1.8.tar.xz ff01dcb449279d5b4cfccdb01fee639cf5ff1803f1749a77844dd33915422c49
+version: 7.3.4
+source: linux-7.3.4.tar.xz b11b6df8295e8e991ff040b71aaa4994a8b55caa23b6b092907f195b5840fd1f
 source: files/linux adbc635945c2b7f12e9b00b4e65bfd4277650fccfbc67d9f83ac36aa02c62fa0
 source: my-hardware.config 6995ec4066dd8c766325c701d19804d43d542c9166b6573453b4ecdcfd8ad7cd
 needs: bc flex bison elfutils openssl perl
@@ -10134,35 +10189,35 @@ apply:
 
 ```
 cd /data/confos
-sed -i "s|^package linux 7.1.8\$|package linux 7.1.8 kernel/linux.recipe $(sha256sum kernel/linux.recipe | cut -d' ' -f1)|" declaration.conf
+sed -i "s|^package linux 7.3.4\$|package linux 7.3.4 kernel/linux.recipe $(sha256sum kernel/linux.recipe | cut -d' ' -f1)|" declaration.conf
 grep '^package linux ' declaration.conf
 confos check
 confos apply
 ```
 
-This was done on ConfOS 0.81 in a virtual machine with 8 processors on 28 November 2026 (on a disk whose base lines
-were in a file `base.conf` included by `declaration.conf`, so the `sed` and `grep` there named `base.conf`):
+This was done on ConfOS 0.84 in a virtual machine with 4 processors on 29 November 2026, on the disk of section 10.2
+(the files of `kernel/` as above):
 
 ```
-package linux 7.1.8 kernel/linux.recipe d7d902fc59ee55ecf7548caf3b298737a3635108390a42b010a3287ff0385c5e
-OK 0fc24c06d329d943505e8c42c417517219fd91a92860ca384c45217d93abe9ec 75 lines
-APPLYING 0fc24c06d329d943505e8c42c417517219fd91a92860ca384c45217d93abe9ec
-building linux 7.1.8 from /data/confos/work/recipes/linux/linux.recipe
-installed linux-headers-7.1.8
+package linux 7.3.4 kernel/linux.recipe 70318b7e61ff56d469b0deeab4acf484b5cb07e3aa4f3d85e1b82395a8ef82c1
+OK 9a8f8570697e9e52715577e3c030d94332c113df42c29aa4ed87b8f0bb4be106 72 lines
+APPLYING 9a8f8570697e9e52715577e3c030d94332c113df42c29aa4ed87b8f0bb4be106
+building linux 7.3.4 from /data/confos/work/recipes/linux/linux.recipe
+installed linux-headers-7.3.4
 ...
-SELECTED 0fc24c06d329d943505e8c42c417517219fd91a92860ca384c45217d93abe9ec; restarting; after the restart `confos status` prints APPLIED 0fc24c06d329d943505e8c42c417517219fd91a92860ca384c45217d93abe9ec
+SELECTED 9a8f8570697e9e52715577e3c030d94332c113df42c29aa4ed87b8f0bb4be106; restarting; after the restart `confos status` prints APPLIED 9a8f8570697e9e52715577e3c030d94332c113df42c29aa4ed87b8f0bb4be106
 ```
 
-`confos apply` built the kernel inside the system (7 minutes 28 seconds), made the new generation and restarted into
-it. After the restart:
+`confos apply` built the kernel inside the system, made the new generation and restarted into it; from the first of
+these commands to the restart it took 6 minutes 54 seconds. After the restart:
 
 ```
 $ confos status
-APPLIED 0fc24c06d329d943505e8c42c417517219fd91a92860ca384c45217d93abe9ec
+APPLIED 9a8f8570697e9e52715577e3c030d94332c113df42c29aa4ed87b8f0bb4be106
 $ zcat /proc/config.gz | grep -E "^CONFIG_E1000E="
 CONFIG_E1000E=y
 $ confos show | grep "^package linux "
-package linux 7.1.8 kernel/linux.recipe d7d902fc59ee55ecf7548caf3b298737a3635108390a42b010a3287ff0385c5e
+package linux 7.3.4 kernel/linux.recipe 70318b7e61ff56d469b0deeab4acf484b5cb07e3aa4f3d85e1b82395a8ef82c1
 ```
 
 The running kernel has the option, and the declaration in force says which recipe made it. Before you write the disk
@@ -10191,7 +10246,7 @@ method above:
 | Wi-Fi (Broadcom BCM43602) | brcmfmac | `CONFIG_BRCMFMAC`, `CONFIG_BRCMFMAC_PCIE`, `CONFIG_CFG80211`, and the firmware file `brcm/brcmfmac43602-pcie.bin` built in |
 | Bluetooth (Broadcom BCM20703A1) | btusb | `CONFIG_BT_HCIBTUSB`, `CONFIG_BT_HCIBTUSB_BCM`, `CONFIG_BT_BCM` |
 
-Every option of this list survives `make olddefconfig` on Linux 7.1.8; a kernel with it has been built but not yet
+Every option of this list survives `make olddefconfig` on Linux 7.3.4; a kernel with it has been built but not yet
 booted on that laptop.
 
 ## 10.5 What Wi-Fi and Bluetooth need
@@ -10206,7 +10261,7 @@ A driver lets the kernel talk to the chip. Using a wireless network needs more:
   the BlueZ programs (`bluetoothd`, `bluetoothctl`), which need D-Bus and GLib; GLib's build needs meson and ninja.
   Pairings are settings, so they too are lines of the declaration.
 
-**None of these programs is in the base of ConfOS 0.83.** The base keeps only what the system needs to boot, apply
+**None of these programs is in the base of ConfOS 0.84.** The base keeps only what the system needs to boot, apply
 its declaration, build its own packages and pass its checks, and a virtual machine has no radio. Since 0.82 the
 lines are part of ConfOS (section 9.6): `wifi IFACE FILE SHA256` for the saved networks of an interface and
 `network IFACE dhcp` for an address given by the network. The programs come in as packages of your own, by recipes
@@ -10233,7 +10288,7 @@ and the system starts. The kernel writes its messages to the screen as well as t
 (`console=tty0 console=ttyS0,115200` in the boot entry), and a login prompt is kept on the first virtual terminal and
 on the serial port; log in there with an account that has a `password` line, or over the network with your key.
 
-Writing to a real computer and booting it has not yet been observed for ConfOS 0.83 (nor for 0.81 and 0.82).
+Writing to a real computer and booting it has not yet been observed for ConfOS 0.84 (nor for 0.81 to 0.83).
 
 # 11. The end
 
@@ -10285,8 +10340,9 @@ package, whether it was rebuilt, whether the bytes are identical, and the differ
 that stopped can be started again: packages already in the table are skipped.
 
 On the computer of the recorded builds the rebuild of 0.81 took 35 minutes 52 seconds in a virtual machine with 4
-processors, about 57 BU; with 12 processors the same rebuild of 0.80 took 26 minutes 49 seconds. Count on more
-than an hour on a computer with fewer cores, and give the virtual machine at least 8 GB of memory (`boot.sh DISK
+processors, about 54 BU; with 12 processors the same rebuild of 0.80 took 26 minutes 49 seconds. The rebuild of
+0.84 took 42 minutes 1 second with 4 processors, while three other virtual machines shared the processors of the
+computer. Count on more than an hour on a computer with fewer cores, and give the virtual machine at least 8 GB of memory (`boot.sh DISK
 PORT 8192 LOG`, with `CPUS=4` or more).
 
 When it has finished:
@@ -10305,7 +10361,7 @@ column of your table names how many lines of the passport differ and the file th
 `out/diffs/NAME.diff`; the causes found for the recorded rebuild are written in `REBUILD-LAW.tsv` of the ConfOS
 tree. Every file of a package built by `tester` belongs to account 1000 instead
 of root, and the passport records other packages present at build time (the `built-with` line). With those two set
-aside, 49 packages have identical files, and 14 differ in some files, for causes such as the name of the build folder
+aside, 47 packages have identical files, and 16 differ in some files, for causes such as the name of the build folder
 written into debugging information, the time written into a static library, or a configure script that answered a
 question differently inside the new system than inside the bootstrap root. `REBUILD-LAW.tsv` in the ConfOS tree is
 the table of the recorded rebuild.
@@ -10333,8 +10389,8 @@ accounts, the network, working in an opened folder, updating the system, and wha
   is a new release.
   Report it at <https://github.com/confos-org/confos/issues>.
 - **The records of the checks.** The cases and the programs that perform them are public at
-  <https://github.com/Yakyman/configuration-as-law>, in the folder `confos-check-v5`; the reports of the runs follow
-  there.
+  <https://github.com/Yakyman/configuration-as-law>, in the folder `confos-check-v5`; the reports of complete runs 1
+  to 6 and of the check of 0.84 are in the folder `records-confos-v5` of the same repository.
 - **The site** of ConfOS is <https://confos.org>; the ConfOS tree is <https://github.com/confos-org/confos>.
 
 # Appendix A. Terms
@@ -10388,7 +10444,7 @@ Breaking
 ## The terms of this book
 
 Base
-:   The packages of a release of ConfOS: 63 in 0.83. A program is in the base only if without it the system could
+:   The packages of a release of ConfOS: 63 in 0.84. A program is in the base only if without it the system could
     not boot, apply its declaration, build its own packages or pass its checks.
 
 BU
@@ -10458,10 +10514,10 @@ chapter 8, what its recipe needs beyond the build set, and which recipes need it
 needs at build time only; ConfOS has no dependencies at run time between `package` lines (section 9.3). The
 list is made from the `needs:` lines of `recipes/`.
 
-linux-headers-7.1.8
+linux-headers-7.3.4
 :   Needs: only the build set. Needed by: glibc.
 
-base-files-0.83
+base-files-0.84
 :   Needs: only the build set. Needed by: no recipe names it.
 
 iana-etc-20260805
@@ -10473,13 +10529,13 @@ glibc-2.44
 tzdata-2026c
 :   Needs: glibc. Needed by: no recipe names it.
 
-zlib-1.3.2
+zlib-1.4
 :   Needs: only the build set. Needed by: zstd, file, binutils, gcc, perl, openssl, curl, elfutils, python, util-linux, dropbear, sudo, squashfs-tools.
 
 bzip2-1.0.8
 :   Needs: only the build set. Needed by: file, perl, elfutils, python.
 
-xz-5.8.3
+xz-5.8.4
 :   Needs: only the build set. Needed by: zstd, file, elfutils, python, squashfs-tools, grub.
 
 zstd-1.5.7
@@ -10557,7 +10613,7 @@ automake-1.18.1
 autoconf-archive-2026.11.11
 :   Needs: only the build set. Needed by: apparmor.
 
-openssl-4.0.1
+openssl-4.0.3
 :   Needs: perl, zlib. Needed by: curl, python, linux.
 
 curl-8.23.0
@@ -10572,7 +10628,7 @@ libffi-3.8.0
 mpdecimal-4.0.1
 :   Needs: only the build set. Needed by: python.
 
-python-3.14.7
+python-3.14.10
 :   Needs: zlib, bzip2, xz, libffi, openssl, ncurses, readline, mpdecimal. Needed by: confpkg, apparmor, confos, confos-boot.
 
 confpkg-0.82
@@ -10593,7 +10649,7 @@ gzip-1.14
 make-4.4.1
 :   Needs: only the build set. Needed by: no recipe names it.
 
-patch-2.8
+patch-2.8.1
 :   Needs: only the build set. Needed by: no recipe names it.
 
 tar-1.35
@@ -10602,7 +10658,7 @@ tar-1.35
 procps-ng-4.0.7
 :   Needs: ncurses. Needed by: no recipe names it.
 
-util-linux-2.42.2
+util-linux-2.42.4
 :   Needs: ncurses, zlib. Needed by: e2fsprogs, confos, confos-boot.
 
 e2fsprogs-1.47.4
@@ -10638,13 +10694,13 @@ mtools-4.0.50
 grub-2.14
 :   Needs: xz, bison, flex. Needed by: confos-boot.
 
-linux-7.1.8
+linux-7.3.4
 :   Needs: bc, flex, bison, elfutils, openssl, perl. Needed by: no recipe names it.
 
-confos-0.83
+confos-0.84
 :   Needs: python, confpkg, apparmor, nftables, squashfs-tools, util-linux. Needed by: no recipe names it.
 
-confos-boot-0.82
+confos-boot-0.84
 :   Needs: grub, python, util-linux, shadow. Needed by: no recipe names it.
 
 # Appendix C. Licences
@@ -10664,7 +10720,7 @@ under the licence of the program they patch. The licences below are written as
 `sources.tsv` records them, and grouped by licence; each package is named once, by its main source.
 
 GPL-3.0-or-later
-:   readline-8.3, m4-1.4.21, binutils-2.47, gawk-5.4.1, sed-4.10, bison-3.8.2, grep-3.12, bash-5.3, autoconf-2.73, coreutils-9.11, diffutils-3.12, findutils-4.11.0, gzip-1.14, make-4.4.1, patch-2.8, tar-1.35, mtools-4.0.50, grub-2.14.
+:   readline-8.3, m4-1.4.21, binutils-2.47, gawk-5.4.1, sed-4.10, bison-3.8.2, grep-3.12, bash-5.3, autoconf-2.73, coreutils-9.11, diffutils-3.12, findutils-4.11.0, gzip-1.14, make-4.4.1, patch-2.8.1, tar-1.35, mtools-4.0.50, grub-2.14.
 
 GPL-2.0-or-later
 :   libtool-2.6.2, automake-1.18.1, iproute2-7.1.0, libnftnl-1.3.2, nftables-1.1.7, squashfs-tools-4.7.5.
@@ -10673,13 +10729,13 @@ BSD-2-Clause
 :   file-5.48, bc-7.0.3, flex-2.6.4, mpdecimal-4.0.1.
 
 MIT (ConfOS)
-:   base-files-0.83, confpkg-0.82, confos-0.83, confos-boot-0.82.
+:   base-files-0.84, confpkg-0.82, confos-0.84, confos-boot-0.84.
 
 LGPL-2.1-or-later
 :   glibc-2.44, libxcrypt-4.5.2, libmnl-1.0.5.
 
 GPL-2.0-only
-:   linux-headers-7.1.8, linux-7.1.8.
+:   linux-headers-7.3.4, linux-7.3.4.
 
 ISC
 :   pkgconf-3.0.5, sudo-1.9.17p2.
@@ -10691,10 +10747,10 @@ MIT
 :   libffi-3.8.0, dropbear-2026.94.
 
 0BSD (parts GPL)
-:   xz-5.8.3.
+:   xz-5.8.4.
 
 Apache-2.0
-:   openssl-4.0.1.
+:   openssl-4.0.3.
 
 Artistic-1.0-Perl OR GPL-1.0-or-later
 :   perl-5.44.0.
@@ -10718,7 +10774,7 @@ GPL-2.0 (libraries LGPL-2.0/BSD/MIT)
 :   e2fsprogs-1.47.4.
 
 GPL-2.0-or-later (parts LGPL/BSD)
-:   util-linux-2.42.2.
+:   util-linux-2.42.4.
 
 GPL-2.0-or-later / LGPL-2.1-or-later
 :   procps-ng-4.0.7.
@@ -10739,7 +10795,7 @@ MIT (data: public)
 :   iana-etc-20260805.
 
 PSF-2.0
-:   python-3.14.7.
+:   python-3.14.10.
 
 public domain
 :   tzdata-2026c.
@@ -10748,7 +10804,7 @@ X11 (MIT-style)
 :   ncurses-6.6.
 
 Zlib
-:   zlib-1.3.2.
+:   zlib-1.4.
 
-The sources that only the update states of 0.83 use (`tzdata2026f.tar.gz`, `iana-etc-20261119.tar.gz`) have
+The sources that only the update states of 0.84 use (`tzdata2026f.tar.gz`, `iana-etc-20261119.tar.gz`) have
 the licences of the versions above.

@@ -117,7 +117,7 @@ Not supported in 0.82, so the corresponding cases are unobserved: an account ser
 a "newest version" selector (a `package` line always names a version), Bluetooth pairings, loadable
 kernel modules (none). Saved Wi-Fi networks are `wifi` lines since 0.82; a virtual machine has no
 radio, and the kernel of the base has no simulated one: a kernel of one's own with
-`CONFIG_MAC80211_HWSIM=y` (a `package linux 7.1.8 RECIPE SHA256` line, book 1 section 10.4) gives
+`CONFIG_MAC80211_HWSIM=y` (a `package linux 7.3.4 RECIPE SHA256` line, book 1 section 10.4) gives
 two simulated radios, `wlan0` and `wlan1`.
 
 ## 5a. Wireless networks and DHCP: the profile confos-net
@@ -363,8 +363,8 @@ Asked by the checking party; each observed as tester and as root with `scripts/f
   folder, a home, the folder of a startup file) is removed before the folder is made, owned or
   mounted (the serial console says `confos: removed the link PATH`), so an opening is always the
   folder its line names (`scripts/race-apply.sh`, `scripts/boot-links.sh`).
-- Since 0.80 (the base of Linux From Scratch 13.1: kernel 7.1.8, glibc 2.44, gcc 16.2.0, python
-  3.14.7, perl 5.44.0, OpenSSL 4.0.1; `BASE.md`): a program text or commands read from standard
+- Since 0.80 (the base of Linux From Scratch 13.1: glibc 2.44, gcc 16.2.0, perl 5.44.0; since 0.84
+  kernel 7.3.4, python 3.14.10, OpenSSL 4.0.3; `BASE.md`): a program text or commands read from standard
   input redirected from a saved file follow the same rule as a named file for m4, bc, dc (also dc
   `?` and bc `read()`), the debuggers of gawk (`-D`, `--debug=FILE`, `.gawkrc`, `source`), perl
   (`perl -d`, `PERLDB_OPTS=TTY=FILE`) and python (`pdb`, every `cmd` loop, `python3 -m code`), and

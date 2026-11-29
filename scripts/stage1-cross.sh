@@ -58,7 +58,7 @@ do_glibc() {
   ln -sfv ../lib/ld-linux-x86-64.so.2 $LFS/lib64
   ln -sfv ../lib/ld-linux-x86-64.so.2 $LFS/lib64/ld-lsb-x86-64.so.3
   patch -Np1 -i $SRC/glibc-fhs-1.patch
-  patch -Np1 -i $SRC/glibc-2.44-upstream_fixes-1.patch
+  patch -Np1 -i $SRC/glibc-2.44-upstream_fixes-5.patch
   mkdir -v build; cd build
   echo "rootsbindir=/usr/sbin" > configparms
   ../configure --prefix=/usr --host=$LFS_TGT --build=$(../scripts/config.guess) --disable-nscd \
@@ -130,7 +130,7 @@ do_make() { std; }
 do_patch() { std; }
 do_sed() { ./configure --prefix=/usr --host=$LFS_TGT --build=$(./build-aux/config.guess); make; make DESTDIR=$LFS install; }
 do_tar() { std; }
-do_xz() { std --disable-static --docdir=/usr/share/doc/xz-5.8.3; rm -v $LFS/usr/lib/liblzma.la; }
+do_xz() { std --disable-static --docdir=/usr/share/doc/xz-5.8.4; rm -v $LFS/usr/lib/liblzma.la; }
 do_binutils2() {
   sed '6031s/$add_dir//' -i ltmain.sh
   mkdir -v build; cd build
@@ -156,7 +156,7 @@ do_gcc2() {
 
 step binutils1 binutils-2.47.tar.xz
 step gcc1 gcc-16.2.0.tar.xz
-step linuxheaders linux-7.1.8.tar.xz
+step linuxheaders linux-7.3.4.tar.xz
 step glibc glibc-2.44.tar.xz
 step libstdcxx gcc-16.2.0.tar.xz
 step m4 m4-1.4.21.tar.xz
@@ -170,10 +170,10 @@ step gawk gawk-5.4.1.tar.xz
 step grep grep-3.12.tar.xz
 step gzip gzip-1.14.tar.xz
 step make make-4.4.1.tar.gz
-step patch patch-2.8.tar.xz
+step patch patch-2.8.1.tar.xz
 step sed sed-4.10.tar.xz
 step tar tar-1.35.tar.xz
-step xz xz-5.8.3.tar.xz
+step xz xz-5.8.4.tar.xz
 step binutils2 binutils-2.47.tar.xz
 step gcc2 gcc-16.2.0.tar.xz
 echo "== stage 1 complete $(date -u +%T)"

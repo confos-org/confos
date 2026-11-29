@@ -26,8 +26,8 @@ computer: which programs are installed on it and how it is set up. In ConfOS the
 Each line names one thing:
 
 ```
-base 0.83
-package python 3.14.7
+base 0.84
+package python 3.14.10
 account sam 1000 1000 users /bin/bash /home/sam
 setting timezone Europe/Berlin
 rule ssh 'add rule inet confos input tcp dport 22 accept'
@@ -228,7 +228,7 @@ GNU Guix System is a system of the same kind, and the fourth paper reached the s
 
 ConfOS is a small operating system that boots into a terminal. It has the Linux kernel, the GNU C library, the GNU
 compiler, Python, an SSH server, `sudo`, a packet filter and mandatory access control, and not much more: 63
-packages in version 0.83. There is no desktop, no browser and no office program. A program is in the base only if
+packages in version 0.84. There is no desktop, no browser and no office program. A program is in the base only if
 without it the system could not boot, apply its declaration, build its own packages or pass its checks.
 
 **You build it yourself.** No installation image and no ready packages are distributed. What is distributed is a
@@ -272,17 +272,23 @@ alone, and performed complete runs of them on one release after another. The bui
 the cases; a case the builder held to be wrong was answered with the sentence of the definition it contradicted.
 Then a search looked for ways around the law on releases that had passed a run.
 
-On ConfOS 0.81, the last release with a complete run before the one these texts describe, complete run 5 performed the cases 159 times: 118 passed, none
-failed, none was undecided, and 41 could not be observed because 0.81 lacks what they need. Search 6 on the same
-release made 697 attempts: 538 were performed and 159 did not apply to 0.81. Of the 538 performed, 478 were refused,
-none got past the law and none was undecided; the other 60 were preparations, controls and attempts that had no
-effect. Release 0.82 added the lines for wireless networks and for addresses by DHCP and four repairs; release 0.83
-lets a session read which file the programs of those lines run, as for every other process. Both were checked for
-what their changes touch; the complete run of 0.83 follows.
+Search 6 was made on ConfOS 0.81, and no search was made after it. It made 697 attempts: 538 were performed and 159
+did not apply to 0.81. Of the 538 performed, 478 were refused, none got past the law and none was undecided; the
+other 60 were preparations, controls and attempts that had no effect. Release 0.82 added the lines for wireless
+networks and for addresses by DHCP and four repairs; release 0.83 lets a session read which file the programs of
+those lines run, as for every other process. Both were checked for what their changes touch. On ConfOS 0.83, the
+last release with a complete run before the one these texts describe, complete run 6 performed the cases 159 times:
+120 passed, none failed, none was undecided, and 39 could not be observed because 0.83 lacks what they need.
+
+Release 0.84 updates the programs that the security advisories of Linux From Scratch named, among them the kernel,
+the C library, Python and OpenSSL, to versions that fix them; the law does not change. As a security update, 0.84
+was not given a complete run of its own: it was checked with the cases of complete run 6. Every case and every
+variant was performed on it, 159 times: 120 passed, none failed, none was undecided, and the same 39 could not be
+observed, for the same reasons. Row by row, no result differs from complete run 6.
 
 The cases and the programs that perform them are public in the records of the checks,
-<https://github.com/Yakyman/configuration-as-law>, in the folder `confos-check-v5`. The reports of the runs follow
-there.
+<https://github.com/Yakyman/configuration-as-law>, in the folder `confos-check-v5`. The reports of complete runs 1
+to 6 and of the check of 0.84 are in the folder `records-confos-v5` of the same repository.
 
 # Words
 
@@ -328,6 +334,12 @@ Data
 Breaking
 :   Going around the system by force, with full superuser privileges and outside the system's tools. It is a
     violation by the person, not a property of the system.
+
+# Changes of this text
+
+29 November 2026, after the check of 0.84: "How it was checked" gives the counts of complete run 6 on 0.83 in place
+of those of complete run 5 on 0.81, names the release of search 6 (0.81), gives the result of the check of 0.84
+where it said that a complete run of 0.84 would follow, and says where the reports of the runs are.
 
 # Sources
 

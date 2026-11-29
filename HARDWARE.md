@@ -33,7 +33,8 @@ fragments (`scripts/kconfig/merge_config.sh -m .config confos.config laptop-mbp1
 `make olddefconfig`) leaves every listed option in effect (the same check as in
 `recipes/linux.recipe`).
 Checked again (2026-11-28) the same way on Linux 7.1.8, the kernel of release 0.80 (LFS 13.1):
-every line of both fragments is in effect. The trial build below was made on 6.16.1 and is not repeated.
+every line of both fragments is in effect. Checked again (2026-11-29) the same way on Linux 7.3.4, the kernel
+of release 0.84: every line of both fragments is in effect. The trial build below was made on 6.16.1 and is not repeated.
 
 Built (2026-11-26, trial, not a package): in the bootstrap root with the system's own compiler,
 the steps of `recipes/linux.recipe` with both fragments and the firmware file in `firmware/brcm/`

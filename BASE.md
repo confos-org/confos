@@ -12,22 +12,22 @@ the line of the list of programs the checking party asked for (`PROGRAMS.md` in 
 
 | package | version | reason | why exactly |
 |---|---|---|---|
-| linux | 7.1.8 | B | the kernel; everything is built in (no modules) |
-| linux-headers | 7.1.8 | P | kernel interface headers; glibc and every program that uses kernel interfaces are compiled against them |
+| linux | 7.3.4 | B | the kernel; everything is built in (no modules) |
+| linux-headers | 7.3.4 | P | kernel interface headers; glibc and every program that uses kernel interfaces are compiled against them |
 | glibc | 2.44 | B P | the C library and the dynamic loader of every program; `localedef`, `zic` for locale and time settings |
-| base-files | 0.81 | B | the directory skeleton, accounts, host name, shells, profile (ours) |
-| confos-boot | 0.80 | B | process 1, the boot scripts, the initramfs, the GRUB EFI image (ours) |
-| confpkg | 0.81 | A P | the package tool and the disk assembler (ours) |
+| base-files | 0.84 | B | the directory skeleton, accounts, host name, shells, profile (ours) |
+| confos-boot | 0.84 | B | process 1, the boot scripts, the initramfs, the GRUB EFI image (ours) |
+| confpkg | 0.82 | A P | the package tool and the disk assembler (ours) |
 | grub | 2.14 | B | the boot loader for UEFI (`BOOTX64.EFI` is made with `grub-mkimage`) |
 | bash | 5.3 | B A P C | runs `rc.boot`, every recipe (`bash -e`), the login shell (C9) |
 | coreutils | 9.11 | B A P C | basic file tools used by boot scripts, recipes and checks; `hostname` (hostname tool) |
-| util-linux | 2.42.2 | B A P C | `mount`, `agetty` (the login prompt), `sfdisk` (the disk), `kill`, `switch_root`-free mounting tools; mount tool of the checks |
+| util-linux | 2.42.4 | B A P C | `mount`, `agetty` (the login prompt), `sfdisk` (the disk), `kill`, `switch_root`-free mounting tools; mount tool of the checks |
 | shadow | 4.20.2 | B C | `login`, `passwd`, `useradd`/`usermod`/`groupadd` (accounts tool of the checks) |
 | libxcrypt | 4.5.2 | B | password hashing for `login`, `passwd`, dropbear |
 | e2fsprogs | 1.47.4 | B A | `mke2fs -d` makes the system and data partitions; `e2fsck` |
 | squashfs-tools | 4.7.5 | A | `mksquashfs` makes the read-only image of the root |
 | mtools | 4.0.50 | A | makes the EFI system partition (FAT) without mounting it |
-| python | 3.14.7 | A | `confpkg`, `confos-assemble` and `confos` are written in it |
+| python | 3.14.10 | A | `confpkg`, `confos-assemble` and `confos` are written in it |
 | iproute2 | 7.1.0 | B C | `ip` configures the network at boot (network tool of the checks) |
 | libmnl | 1.0.5 | B | library of iproute2 and nftables |
 | dropbear | 2026.94 | B C | the SSH server: the way into the system for the checks (and for a person) |
@@ -50,11 +50,11 @@ the line of the list of programs the checking party asked for (`PROGRAMS.md` in 
 | findutils | 4.11.0 | P | `find`/`xargs` used by recipes |
 | tar | 1.35 | P | unpacks every source |
 | gzip | 1.14 | P | unpacks `.tar.gz` sources |
-| xz | 5.8.3 | P A | unpacks `.tar.xz` sources; compresses packages (liblzma) |
+| xz | 5.8.4 | P A | unpacks `.tar.xz` sources; compresses packages (liblzma) |
 | bzip2 | 1.0.8 | P | unpacks `.tar.bz2` sources (elfutils, dropbear, libmnl, mtools) |
 | zstd | 1.5.7 | P A | compression for gcc/binutils and the squashfs image |
-| zlib | 1.3.2 | P | compression library of binutils, gcc, python, openssl, curl |
-| patch | 2.8 | P | applies the patches of glibc and coreutils |
+| zlib | 1.4 | P | compression library of binutils, gcc, python, openssl, curl |
+| patch | 2.8.1 | P | applies the patches of glibc and coreutils |
 | file | 5.48 | P | used by libtool and configure scripts |
 | pkgconf | 3.0.5 | P | finds libraries for configure scripts (nftables, iproute2, curl) |
 | m4 | 1.4.21 | P | needed by bison, flex, autoconf |
@@ -62,7 +62,7 @@ the line of the list of programs the checking party asked for (`PROGRAMS.md` in 
 | flex | 2.6.4 | P | needed to build the kernel, grub, apparmor_parser |
 | bc | 7.0.3 | P | needed to build the kernel |
 | elfutils | 0.195 (libelf only) | P | needed to build the kernel (objtool) |
-| openssl | 4.0.1 | P C | needed by the kernel build (certificates), python (`ssl`, `hashlib`), curl |
+| openssl | 4.0.3 | P C | needed by the kernel build (certificates), python (`ssl`, `hashlib`), curl |
 | perl | 5.44.0 | P | needed to build openssl, autoconf/automake, the kernel |
 | autoconf | 2.73 | P | apparmor's `autogen.sh` (its source has no generated `configure`) |
 | automake | 1.18.1 | P | apparmor's `autogen.sh` |
@@ -117,3 +117,11 @@ Packages of the base that 13.1 does not have keep their 0.70 versions: dropbear 
 1.9.17p2, nftables 1.1.7, libnftnl 1.3.2, libmnl 1.0.5, apparmor 4.1.8, squashfs-tools 4.7.5,
 mtools 4.0.50, curl 8.23.0, autoconf-archive 2026.11.11. A package that 13.1 needs for the others
 and is new in the base: mpdecimal 4.0.1 (for python, chapter 7 and 8 of the book).
+
+Release 0.84 is a security update: the programs that the security advisories of Linux From Scratch 13.1
+name as affected moved to the version or patch that fixes them, as the development book of Linux From
+Scratch has them where it has already done so: linux and linux-headers 7.1.8 -> 7.3.4, glibc 2.44 with
+`glibc-2.44-upstream_fixes-5.patch` instead of `-1`, openssl 4.0.1 -> 4.0.3, python 3.14.7 -> 3.14.10
+(still with the OpenSSL 4 patch of 13.1, which applies unchanged), util-linux 2.42.2 -> 2.42.4, zlib
+1.3.2 -> 1.4, xz 5.8.3 -> 5.8.4, patch 2.8 -> 2.8.1. The reasons of the table do not change; which
+advisory each version answers is in `STAGE-B.md`, section "Release 0.84".

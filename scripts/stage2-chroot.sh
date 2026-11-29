@@ -79,8 +79,8 @@ do_utillinux() {
 step bison bison-3.8.2.tar.xz
 step perl perl-5.44.0.tar.xz
 step mpdecimal mpdecimal-4.0.1.tar.gz
-step python Python-3.14.7.tar.xz
-step utillinux util-linux-2.42.2.tar.xz
+step python Python-3.14.10.tar.xz
+step utillinux util-linux-2.42.4.tar.xz
 
 # from 8.5 (glibc): the temporary compiler must use the limits.h of glibc
 if [ ! -e $STAMPS/limits ]; then

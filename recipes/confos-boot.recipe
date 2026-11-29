@@ -1,5 +1,5 @@
 name: confos-boot
-version: 0.82
+version: 0.84
 source: files/confos-boot c2ccee953bb66c1b4fed920c2190fa878dc6e157e0456cd15074e3be6a427284
 needs: grub python util-linux shadow
 build:

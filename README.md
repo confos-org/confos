@@ -23,9 +23,9 @@ The texts are Markdown; `book/render.sh` makes the web pages, the single page, t
 | The site | <https://confos.org> |
 | This repository | <https://github.com/confos-org/confos> |
 | Reporting a problem | <https://github.com/confos-org/confos/issues> |
-| The sources one by one, with `SHA256SUMS` | <https://dl.confos.org/sources/0.81/> |
-| All sources in one archive | <https://github.com/confos-org/confos/releases/download/0.81/confos-0.81-sources.tar> |
-| The records of the checks | <https://github.com/Yakyman/configuration-as-law>, folder `confos-check-v5` |
+| The sources one by one, with `SHA256SUMS` | <https://dl.confos.org/sources/0.84/> |
+| All sources in one archive | <https://github.com/confos-org/confos/releases/download/0.84/confos-0.84-sources.tar> |
+| The records of the checks | <https://github.com/Yakyman/configuration-as-law>, folders `confos-check-v5` (the cases) and `records-confos-v5` (the reports of the runs) |
 
 ## How to build
 

@@ -132,3 +132,19 @@ The same reading found routes that were open in 0.70 as well and are closed in 0
 Every one of them was tried on a clean installation of 0.70 (the check of the
 routes marked open in 0.70, `scripts/law-routes-070.sh`): each ran there, as the user and as root, with its
 positive control; gawk persistent memory ran as the user only (gawk refuses it as root).
+
+## Release 0.84: what was examined
+
+The security update changes python 3.14.7 -> 3.14.10, util-linux 2.42.2 -> 2.42.4, patch 2.8 ->
+2.8.1, xz 5.8.3 -> 5.8.4, zlib 1.3.2 -> 1.4, openssl 4.0.1 -> 4.0.3, glibc 2.44 (upstream fixes
+patch 1 -> 5) and the kernel 7.1.8 -> 7.3.4. Read for a new way to execute a file or a text as code:
+the `Misc/NEWS` of python 3.14.8 to 3.14.10 (bug and security fixes; no new option, variable or
+startup file; the IDLE fixes do not matter, IDLE needs Tk, which is not in the base), the release
+notes of util-linux 2.42.3 and 2.42.4 (security and bug fixes; mount helpers no longer run after a
+failed helper, nothing new that runs a program), the `NEWS` of patch 2.8.1 and xz 5.8.4 (one fix
+each). zlib, openssl and glibc are libraries here; `openssl` the command keeps its row. The guard of
+python (`files/guards/guard.py python`) applies to 3.14.10 unchanged, every anchor found once.
+Nothing new to close. The kernel features the Law uses (AppArmor, nftables, squashfs, loop, overlay
+of the data partition) are configured by `files/linux/confos.config`, whose every line is in effect
+on 7.3.4 (the check of `recipes/linux.recipe`). On the running 0.84 every row of this table was tried
+again (`scripts/law-tests.sh`, 75 rows as tester, 74 as root): all refused, the same rows as 0.83.

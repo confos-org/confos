@@ -1,6 +1,6 @@
 name: python
-version: 3.14.7
-source: Python-3.14.7.tar.xz 3b48dac8fb59f62eaa67ac83c1eb12bda1b7a08406dd286e252c11a66be27f81
+version: 3.14.10
+source: Python-3.14.10.tar.xz de414a57119abef52784d8993e341d53aed635fc2b05c2607d9f98a2c5b72032
 source: Python-3.14.7-openssl_4-1.patch 707a0c457192ac2f3b5b8a51481bc5ebd12db22d57c1dbe0256138ee6e070792
 source: files/guards 201e8967dd9ec753132fa0cbc9bacd13091dfa89146ec751d8d67d76a6815131
 needs: zlib bzip2 xz libffi openssl ncurses readline mpdecimal
