@@ -29,7 +29,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "0.83"
+VERSION = "0.83.1"
 EPOCH = 1767225600
 os.environ.clear()
 os.environ.update(PATH="/usr/bin:/usr/sbin", LC_ALL="C.UTF-8", HOME="/root")
