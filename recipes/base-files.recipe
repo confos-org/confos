@@ -1,6 +1,6 @@
 name: base-files
-version: 0.83.1
-source: files/base-files c8c4612f12a80412268a4c28d12143343f708dc1fe6ba7177b3c2a6b9dc486ef
+version: 0.83.2
+source: files/base-files f85c87c4296d0914e6428a60e1023aacaa6917054d8eb0cae99fa3f181357833
 option: keep-empty-dirs=yes
 build:
 cd $DEST
