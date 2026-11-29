@@ -1,6 +1,6 @@
 name: tzdata
-version: 2026c
-source: tzdata2026c.tar.gz e4a178a4477f3d0ea77cc31828ff72aa38feff8d61aa13e7e99e142e9d902be4
+version: 2026f
+source: tzdata2026f.tar.gz 01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d
 needs: glibc
 build:
 ZONEINFO=$DEST/usr/share/zoneinfo

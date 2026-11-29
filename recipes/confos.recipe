@@ -1,6 +1,6 @@
 name: confos
-version: 0.84
-source: files/confos feee1625d49380704dd7baccf6985c1f8d6825dd3589c314253f55fd35f770d3
+version: 0.84.1
+source: files/confos ebda9bbf6465defa1673eba254cfafe76e6becbe0749141e2f170fe4c9e7a050
 source: tools 58fdd61ef5dd41816d0c7ab926424185eff2aeabef8fd5360faf206c1a7f7f3d
 needs: python confpkg apparmor nftables squashfs-tools util-linux
 build:
