@@ -129,7 +129,10 @@ image (`ix`; no opened folder, no `confos`), reads `/etc`, `/usr`, `/proc` and `
 below `/run/confos-net` (and the network's kernel parameters, `/proc/sys/net`). No session can enter
 that profile, signal or trace its processes, or write below `/run/confos-net`: the session profile
 keeps `net_admin` and `net_raw` refused, so a session, root included, still cannot set an address, a
-route, or bring an interface up or down (case G-NETWORK). wpa_supplicant runs without a control
+route, or bring an interface up or down (case G-NETWORK). Since 0.83 a session may read what `/proc`
+shows of these processes, as of every other process (AppArmor `ptrace read`): as root, `readlink
+/proc/PID/exe` and `sha256sum /proc/PID/exe` name the file of the image that runs; their memory
+(`/proc/PID/mem`) and attaching to them (`ptrace trace`) stay refused. wpa_supplicant runs without a control
 interface (case G-SAVED-NETWORK). A recipe of a DHCP client for this line must keep its state below
 `/run/confos-net` (for dhcpcd: `--runstatedir=/run/confos-net --dbdir=/run/confos-net/dhcpcd`).
 Output of each program: `/run/confos-net/wifi-IFACE.log`, `/run/confos-net/dhcp-IFACE.log`;

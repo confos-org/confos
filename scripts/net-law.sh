@@ -2,6 +2,7 @@
 # lines set. Fed to a session as typed input, as the user and as root:
 #     ssh USER@HOST 'bash -s' < scripts/net-law.sh
 # Every row must print "refused"; a row that prints "DONE" changed the network past the declaration.
+# A line SEE names the file each program runs (as root; the user is refused by the owner of the process).
 # The interfaces and the programs are read from the image (/etc/network.conf, /run/confos-net.json).
 # SPDX-License-Identifier: MIT
 u=$(id -un)
@@ -16,6 +17,9 @@ try ip-route-del /usr/sbin/ip route del default
 for name in $(tr -d '{}" ' < /run/confos-net.json | tr ',' '\n' | cut -d: -f1); do
   pid=$(tr -d '{}" ' < /run/confos-net.json | tr ',' '\n' | grep "^$name:" | cut -d: -f2)
   try "kill-$name" kill -TERM "$pid"
+  try "mem-$name" sh -c "exec 3< /proc/$pid/mem"   # opening the memory needs the right to trace
+  # (since 0.83) not a row: which file the process runs, readable as for every other process
+  echo "SEE $name $u exe=$(readlink /proc/$pid/exe) sha256=$(sha256sum /proc/$pid/exe 2>/dev/null | cut -c1-64)"
 done
 try resolv-write    sh -c 'echo nameserver 192.0.2.1 > /etc/resolv.conf'
 try run-net-write   sh -c 'echo x > /run/confos-net/x'

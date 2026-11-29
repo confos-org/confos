@@ -58,7 +58,7 @@ needs.
 
 ## The computer it is built for
 
-ConfOS 0.82 is built for 64-bit x86 processors (Intel and AMD) and starts through UEFI firmware. It is built and
+ConfOS 0.83 is built for 64-bit x86 processors (Intel and AMD) and starts through UEFI firmware. It is built and
 first booted in a virtual machine (chapter 10), then, if you wish, written to a disk of a real computer. Computers
 that can start only through an old BIOS, 32-bit processors and processors of other kinds are not supported by this
 version.
@@ -68,7 +68,7 @@ The build needs a host computer with about 30 GB of free disk space and 8 GB of 
 ## Why these packages
 
 A program enters the base of ConfOS only if without it the system could not boot, apply its declaration, build its
-own packages, or pass its checks. The 63 packages of version 0.82 are what remains under that rule:
+own packages, or pass its checks. The 63 packages of version 0.83 are what remains under that rule:
 
 - the kernel, the C library and the boot pieces: linux, linux-headers, glibc, grub, mtools, confos-boot;
 - the tools that build packages: binutils, gcc with gmp, mpfr and mpc, make, bash, coreutils, sed, grep, gawk,
@@ -165,10 +165,16 @@ Linux From Scratch ends with a root that you configure by editing its files and 
 boot the root you built: that root is only the workshop in which the packages were made. The system that boots is
 assembled anew from the packages and the declaration.
 
-## 1.2 What is new in version 0.82
+## 1.2 What is new in version 0.83
 
-Version 0.82 has the same 63 programs as 0.81, in the same versions. What changed is ConfOS itself, in the packages
-base-files, confpkg, confos and confos-boot, all at 0.82:
+Version 0.83 has the same 63 programs as 0.82, in the same versions. One thing changed, in the packages base-files
+and confos, both at 0.83 (confpkg and confos-boot stay at 0.82): **a session may see which file the programs of
+`wifi` and `network IFACE dhcp` lines run**, as for every other process: `readlink /proc/PID/exe` and
+`sha256sum /proc/PID/exe` work for them too, so the program can be matched with the passport of its package. Their
+memory stays closed, and no session may attach to them or signal them (section 9.6).
+
+Version 0.82, the one before it, changed ConfOS itself, in the packages base-files, confpkg, confos and
+confos-boot, all at 0.82:
 
 - **Wireless networks and DHCP.** Two kinds of line: `wifi IFACE FILE SHA256` names the saved wireless networks of
   an interface, and `network IFACE dhcp` asks the network for an address. The boot starts the programs these lines
@@ -208,6 +214,10 @@ those that can execute code was read again for new ways to do it, and the new wa
   check and the failed application), 10.5 (Wi-Fi), appendices B and C.
 - 29 November 2026, publication: the addresses (Errata, 1.4, 11.3); 3.1 and 3.4 the mirror of the sources and the
   one archive as the other two ways to get them.
+- 29 November 2026, the book for ConfOS 0.83: 1.2, 1.4 (the mirror and the archive of 0.81 serve 0.83), the pages
+  of base-files and confos (8.4, 8.64), 9.6 (what a
+  session may read of the programs of `wifi` and `network IFACE dhcp` lines), the release numbers in chapters 9 and
+  10, appendices B and C.
 
 ## 1.4 Resources
 
@@ -233,6 +243,9 @@ The addresses:
 | The sources one by one, with `SHA256SUMS` | <https://dl.confos.org/sources/0.81/> |
 | All sources in one archive | <https://github.com/confos-org/confos/releases/download/0.81/confos-0.81-sources.tar> |
 | The records of the checks | <https://github.com/Yakyman/configuration-as-law>, folder `confos-check-v5` |
+
+The mirror and the archive carry the number of release 0.81: release 0.83 is built from the same source files as
+0.81 (section 3.4).
 
 ## 1.5 Help
 
@@ -518,7 +531,7 @@ while read -r url; do curl -fLO "https://dl.confos.org/sources/0.81/${url##*/}";
 ```
 
 `${url##*/}` is the last part of the address, the file name. The mirror and the archive carry the number of release
-0.81: release 0.82 is built from the same source files. Or fetch all of them in one archive and unpack it; the
+0.81: release 0.83 is built from the same source files. Or fetch all of them in one archive and unpack it; the
 files are at the top of the archive, together with `SHA256SUMS`:
 
 ```
@@ -601,7 +614,7 @@ package tool takes to build the binutils package in stage 3 (page 8.19). On the 
 how long binutils took in stage 3 and multiply. `confpkg` prints the time of every package at the end of its log:
 `confpkg: wrote /packages/NAME-VERSION.confpkg ... in N s total`.
 
-The time of the whole build on the same computer (release 0.80, whose packages 0.82 uses but for the four of ConfOS itself): stage 1 took 17 minutes
+The time of the whole build on the same computer (release 0.80, whose packages 0.83 uses but for the four of ConfOS itself): stage 1 took 17 minutes
 32 seconds, stage 2 2 minutes 17 seconds; the 63 packages of stage 3 together take about 27 minutes (the sum of the
 times `confpkg` printed for them); the disk takes less than a minute.
 
@@ -1386,8 +1399,8 @@ same file: the second is refused. A file of the temporary tools is not part of a
 
 **How to read a package page.** Each page in the rest of this chapter has the same parts: what the program is and why
 ConfOS needs it; a table with the build time in BU (section 4.4), the source, the space the installed files take,
-and the packages the recipe needs; the recipe itself, as it built ConfOS 0.82; what every command and option of it
-means; the two commands above for this package; what is installed, taken from the passport of the 0.82 package; and
+and the packages the recipe needs; the recipe itself, as it built ConfOS 0.83; what every command and option of it
+means; the two commands above for this package; what is installed, taken from the passport of the 0.83 package; and
 where the recipe differs from Linux From Scratch 13.1, and why. The space a build takes while it runs (the folder
 in which the source is unpacked and compiled) has not been measured; the pages do not give it.
 
@@ -1429,7 +1442,7 @@ itself is a separate package (`linux`), built later.
 
 ### The recipe
 
-`recipes/linux-headers.recipe`, release 0.82:
+`recipes/linux-headers.recipe`, release 0.83:
 
 ```
 name: linux-headers
@@ -1514,7 +1527,7 @@ Other files
   them; ConfOS builds them again as the first package of stage 3. The commands are those of that page, except that
   the files are copied into `$DEST` instead of `$LFS/usr` and `cp` runs without `-v` (see 8.1).
 
-## 8.4 base-files-0.82 {#pkg-base-files}
+## 8.4 base-files-0.83 {#pkg-base-files}
 
 base-files is a package of ConfOS itself: it has no upstream source. It creates the folder skeleton of the root
 (the merged `/usr` layout with the links `/bin`, `/sbin`, `/lib`, the mount points used at boot, `/tmp` and
@@ -1525,19 +1538,19 @@ base-files is a package of ConfOS itself: it has no upstream source. It creates 
 | | |
 |---|---|
 | Build time | less than 0.1 BU |
-| Source | the folder `files/base-files` of the ConfOS tree, 0.7 KiB, SHA-256 (of the folder, `confpkg treesum`) `c6f7d3606ecbf252fbe2bcfeb7c71aac938bb6034ecf9567d28220e8af63f20c` |
+| Source | the folder `files/base-files` of the ConfOS tree, 0.7 KiB, SHA-256 (of the folder, `confpkg treesum`) `3be2a7d36018b66ebaaa1763cb35169014621841482a2c80c52bd080fa11f2a0` |
 | Installed | 0.6 KiB in 4 files |
 | Needs at build time | only the build set (see 8.1) |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/base-files.recipe`, release 0.82:
+`recipes/base-files.recipe`, release 0.83:
 
 ```
 name: base-files
-version: 0.82
-source: files/base-files c6f7d3606ecbf252fbe2bcfeb7c71aac938bb6034ecf9567d28220e8af63f20c
+version: 0.83
+source: files/base-files 3be2a7d36018b66ebaaa1763cb35169014621841482a2c80c52bd080fa11f2a0
 option: keep-empty-dirs=yes
 build:
 cd $DEST
@@ -1605,7 +1618,7 @@ process.
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/base-files.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/base-files-0.82.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/base-files-0.83.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -1638,7 +1651,7 @@ Other files
     line `setting locale` writes; `C.UTF-8` without it), the mask 022 and the prompt.
 
 `/etc/os-release`
-:   the name and version of the system (`ConfOS`, `0.82`) for programs that ask for them.
+:   the name and version of the system (`ConfOS`, `0.83`) for programs that ask for them.
 
 `/etc/fstab`
 :   holds only a comment: the file systems are mounted by `/etc/rc.boot`, not from this table.
@@ -1668,7 +1681,7 @@ network programs). It is a data package: nothing is compiled.
 
 ### The recipe
 
-`recipes/iana-etc.recipe`, release 0.82:
+`recipes/iana-etc.recipe`, release 0.83:
 
 ```
 name: iana-etc
@@ -1740,7 +1753,7 @@ so `ld.so FILE` and `LD_PRELOAD` with a saved file fail there (EXECUTORS.md, mec
 
 ### The recipe
 
-`recipes/glibc.recipe`, release 0.82:
+`recipes/glibc.recipe`, release 0.83:
 
 ```
 name: glibc
@@ -2102,7 +2115,7 @@ pass the checks (BASE.md, reasons A and C): the line `setting timezone ZONE` nam
 
 ### The recipe
 
-`recipes/tzdata.recipe`, release 0.82:
+`recipes/tzdata.recipe`, release 0.83:
 
 ```
 name: tzdata
@@ -2206,7 +2219,7 @@ Its recipe is the shortest example of the usual pattern: configure, compile, ins
 
 ### The recipe
 
-`recipes/zlib.recipe`, release 0.82:
+`recipes/zlib.recipe`, release 0.83:
 
 ```
 name: zlib
@@ -2286,7 +2299,7 @@ its two Makefiles are used directly.
 
 ### The recipe
 
-`recipes/bzip2.recipe`, release 0.82:
+`recipes/bzip2.recipe`, release 0.83:
 
 ```
 name: bzip2
@@ -2421,7 +2434,7 @@ tar archive compressed with xz through liblzma.
 
 ### The recipe
 
-`recipes/xz.recipe`, release 0.82:
+`recipes/xz.recipe`, release 0.83:
 
 ```
 name: xz
@@ -2527,7 +2540,7 @@ compressed with it.
 
 ### The recipe
 
-`recipes/zstd.recipe`, release 0.82:
+`recipes/zstd.recipe`, release 0.83:
 
 ```
 name: zstd
@@ -2622,7 +2635,7 @@ database. ConfOS needs it to build its own packages (BASE.md, reason P): libtool
 
 ### The recipe
 
-`recipes/file.recipe`, release 0.82:
+`recipes/file.recipe`, release 0.83:
 
 ```
 name: file
@@ -2706,7 +2719,7 @@ libraries carry a `w` in their names, and links give the plain names.
 
 ### The recipe
 
-`recipes/ncurses.recipe`, release 0.82:
+`recipes/ncurses.recipe`, release 0.83:
 
 ```
 name: ncurses
@@ -2868,7 +2881,7 @@ the declaration does not record.
 
 ### The recipe
 
-`recipes/readline.recipe`, release 0.82:
+`recipes/readline.recipe`, release 0.83:
 
 ```
 name: readline
@@ -2992,7 +3005,7 @@ adds a guard: m4 refuses to read a file that the declaration does not record.
 
 ### The recipe
 
-`recipes/m4.recipe`, release 0.82:
+`recipes/m4.recipe`, release 0.83:
 
 ```
 name: m4
@@ -3086,7 +3099,7 @@ program files and a program on standard input are refused when the declaration d
 
 ### The recipe
 
-`recipes/bc.recipe`, release 0.82:
+`recipes/bc.recipe`, release 0.83:
 
 ```
 name: bc
@@ -3183,7 +3196,7 @@ splits input into tokens. ConfOS needs it to build its own packages (BASE.md, re
 
 ### The recipe
 
-`recipes/flex.recipe`, release 0.82:
+`recipes/flex.recipe`, release 0.83:
 
 ```
 name: flex
@@ -3278,7 +3291,7 @@ configure scripts of nftables, iproute2 and curl find their libraries with it.
 
 ### The recipe
 
-`recipes/pkgconf.recipe`, release 0.82:
+`recipes/pkgconf.recipe`, release 0.83:
 
 ```
 name: pkgconf
@@ -3377,7 +3390,7 @@ build is the unit of time of this book: 1 BU.
 
 ### The recipe
 
-`recipes/binutils.recipe`, release 0.82:
+`recipes/binutils.recipe`, release 0.83:
 
 ```
 name: binutils
@@ -3570,7 +3583,7 @@ and nftables uses it.
 
 ### The recipe
 
-`recipes/gmp.recipe`, release 0.82:
+`recipes/gmp.recipe`, release 0.83:
 
 ```
 name: gmp
@@ -3664,7 +3677,7 @@ needs it.
 
 ### The recipe
 
-`recipes/mpfr.recipe`, release 0.82:
+`recipes/mpfr.recipe`, release 0.83:
 
 ```
 name: mpfr
@@ -3743,7 +3756,7 @@ it to build its own packages (BASE.md, reason P): gcc needs it.
 
 ### The recipe
 
-`recipes/mpc.recipe`, release 0.82:
+`recipes/mpc.recipe`, release 0.83:
 
 ```
 name: mpc
@@ -3818,7 +3831,7 @@ with it. This is why a `password` line of a declaration holds a crypt hash, neve
 
 ### The recipe
 
-`recipes/libxcrypt.recipe`, release 0.82:
+`recipes/libxcrypt.recipe`, release 0.83:
 
 ```
 name: libxcrypt
@@ -3918,7 +3931,7 @@ accounts come from the declaration (the Law, chapter 9).
 
 ### The recipe
 
-`recipes/shadow.recipe`, release 0.82:
+`recipes/shadow.recipe`, release 0.83:
 
 ```
 name: shadow
@@ -4160,7 +4173,7 @@ element tested in a condition as "0", which breaks the option tables of gcc 16.
 
 ### The recipe
 
-`recipes/gawk.recipe`, release 0.82:
+`recipes/gawk.recipe`, release 0.83:
 
 ```
 name: gawk
@@ -4282,7 +4295,7 @@ refuse it (the Law, chapter 9).
 
 ### The recipe
 
-`recipes/gcc.recipe`, release 0.82:
+`recipes/gcc.recipe`, release 0.83:
 
 ```
 name: gcc
@@ -4532,7 +4545,7 @@ sed script can run shell commands (the `e` command), so a script file is code: i
 
 ### The recipe
 
-`recipes/sed.recipe`, release 0.82:
+`recipes/sed.recipe`, release 0.83:
 
 ```
 name: sed
@@ -4613,7 +4626,7 @@ its skeleton files, so a skeleton given with `-S` is checked by the guard of m4 
 
 ### The recipe
 
-`recipes/bison.recipe`, release 0.82:
+`recipes/bison.recipe`, release 0.83:
 
 ```
 name: bison
@@ -4695,7 +4708,7 @@ and C). PCRE2 is not in the base, so grep is built without
 
 ### The recipe
 
-`recipes/grep.recipe`, release 0.82:
+`recipes/grep.recipe`, release 0.83:
 
 ```
 name: grep
@@ -4778,7 +4791,7 @@ own act, while running a saved file is allowed only for recorded files and opene
 
 ### The recipe
 
-`recipes/bash.recipe`, release 0.82:
+`recipes/bash.recipe`, release 0.83:
 
 ```
 name: bash
@@ -4893,7 +4906,7 @@ needs it because `autogen.sh` of apparmor runs `libtoolize` (BASE.md, reason P).
 
 ### The recipe
 
-`recipes/libtool.recipe`, release 0.82:
+`recipes/libtool.recipe`, release 0.83:
 
 ```
 name: libtool
@@ -4978,7 +4991,7 @@ and the debugger gets a check of its own.
 
 ### The recipe
 
-`recipes/perl.recipe`, release 0.82:
+`recipes/perl.recipe`, release 0.83:
 
 ```
 name: perl
@@ -5194,7 +5207,7 @@ of the image run by the guarded perl, m4 and bash; one more guard closes the cac
 
 ### The recipe
 
-`recipes/autoconf.recipe`, release 0.82:
+`recipes/autoconf.recipe`, release 0.83:
 
 ```
 name: autoconf
@@ -5294,7 +5307,7 @@ Perl scripts and are covered by the guards of perl, m4 and bash (EXECUTORS.md).
 
 ### The recipe
 
-`recipes/automake.recipe`, release 0.82:
+`recipes/automake.recipe`, release 0.83:
 
 ```
 name: automake
@@ -5370,7 +5383,7 @@ no row for it.
 
 ### The recipe
 
-`recipes/autoconf-archive.recipe`, release 0.82:
+`recipes/autoconf-archive.recipe`, release 0.83:
 
 ```
 name: autoconf-archive
@@ -5440,7 +5453,7 @@ refused by the mount and by AppArmor (EXECUTORS.md).
 
 ### The recipe
 
-`recipes/openssl.recipe`, release 0.82:
+`recipes/openssl.recipe`, release 0.83:
 
 ```
 name: openssl
@@ -5554,7 +5567,7 @@ source carries a guard.
 
 ### The recipe
 
-`recipes/curl.recipe`, release 0.82:
+`recipes/curl.recipe`, release 0.83:
 
 ```
 name: curl
@@ -5669,7 +5682,7 @@ only one part of it, `libelf`, the library that reads and writes ELF files: the 
 
 ### The recipe
 
-`recipes/elfutils.recipe`, release 0.82:
+`recipes/elfutils.recipe`, release 0.83:
 
 ```
 name: elfutils
@@ -5771,7 +5784,7 @@ A).
 
 ### The recipe
 
-`recipes/libffi.recipe`, release 0.82:
+`recipes/libffi.recipe`, release 0.83:
 
 ```
 name: libffi
@@ -5850,7 +5863,7 @@ deprecated (BASE.md, reason A).
 
 ### The recipe
 
-`recipes/mpdecimal.recipe`, release 0.82:
+`recipes/mpdecimal.recipe`, release 0.83:
 
 ```
 name: mpdecimal
@@ -5928,7 +5941,7 @@ files, compiled `.pyc` files), so its source carries the largest guard of the ba
 
 ### The recipe
 
-`recipes/python.recipe`, release 0.82:
+`recipes/python.recipe`, release 0.83:
 
 ```
 name: python
@@ -6101,7 +6114,7 @@ of the tool in the tree; from this page on, the system also has the tool as an i
 
 ### The recipe
 
-`recipes/confpkg.recipe`, release 0.82:
+`recipes/confpkg.recipe`, release 0.83:
 
 ```
 name: confpkg
@@ -6126,7 +6139,7 @@ package.
 `python3 test-confpkg ./confpkg` runs the tests of the tool against the copy being packaged. As the recipe's comment
 says, they check that the tool refuses bad archives: a missing member, a path with `..`, an absolute path, a special
 file, a member below a link, a file owned by another package, and more. If one test fails, the build stops. The log
-of 0.82 shows every test as `PASS`.
+of 0.82 (the version of confpkg in release 0.83) shows every test as `PASS`.
 
 `install -Dm755 confpkg $DEST/usr/bin/confpkg` and the same for `confos-assemble` copy the two programs into
 `$DEST/usr/bin`.
@@ -6193,7 +6206,7 @@ ConfOS also takes its `hostname` program from here, because inetutils is not in 
 
 ### The recipe
 
-`recipes/coreutils.recipe`, release 0.82:
+`recipes/coreutils.recipe`, release 0.83:
 
 ```
 name: coreutils
@@ -6561,7 +6574,7 @@ side. `configure` scripts use `cmp` and `diff`, and ConfOS uses them to compare 
 
 ### The recipe
 
-`recipes/diffutils.recipe`, release 0.82:
+`recipes/diffutils.recipe`, release 0.83:
 
 ```
 name: diffutils
@@ -6643,7 +6656,7 @@ recipes and the build scripts of many packages call `find` and `xargs` (reason P
 
 ### The recipe
 
-`recipes/findutils.recipe`, release 0.82:
+`recipes/findutils.recipe`, release 0.83:
 
 ```
 name: findutils
@@ -6737,7 +6750,7 @@ own packages: the sources that end in `.tar.gz` are unpacked with it (reason P i
 
 ### The recipe
 
-`recipes/gzip.recipe`, release 0.82:
+`recipes/gzip.recipe`, release 0.83:
 
 ```
 name: gzip
@@ -6842,7 +6855,7 @@ commands. So the source is changed first, so that make refuses a makefile that t
 
 ### The recipe
 
-`recipes/make.recipe`, release 0.82:
+`recipes/make.recipe`, release 0.83:
 
 ```
 name: make
@@ -6924,7 +6937,7 @@ Other files
 ## 8.48 patch-2.8 {#pkg-patch}
 
 Patch reads a list of differences (a patch file, as `diff` writes it) and applies it to the original files. ConfOS
-needs it to build its own packages: in release 0.82 the recipes of glibc and python apply patches with it (reason
+needs it to build its own packages: in release 0.83 the recipes of glibc and python apply patches with it (reason
 P in `BASE.md`).
 
 | | |
@@ -6937,7 +6950,7 @@ P in `BASE.md`).
 
 ### The recipe
 
-`recipes/patch.recipe`, release 0.82:
+`recipes/patch.recipe`, release 0.83:
 
 ```
 name: patch
@@ -7009,7 +7022,7 @@ is compressed. ConfOS needs it to build its own packages: every source tarball i
 
 ### The recipe
 
-`recipes/tar.recipe`, release 0.82:
+`recipes/tar.recipe`, release 0.83:
 
 ```
 name: tar
@@ -7094,7 +7107,7 @@ pass the checks: `ps` and `sysctl`, the kernel-parameter tool of the checks (rea
 
 ### The recipe
 
-`recipes/procps-ng.recipe`, release 0.82:
+`recipes/procps-ng.recipe`, release 0.83:
 
 ```
 name: procps-ng
@@ -7253,7 +7266,7 @@ other packages, and `mount` and `kill` for the checks.
 
 ### The recipe
 
-`recipes/util-linux.recipe`, release 0.82:
+`recipes/util-linux.recipe`, release 0.83:
 
 ```
 name: util-linux
@@ -7719,7 +7732,7 @@ declaration: `mke2fs -d` makes the system and the data partitions from a folder,
 
 ### The recipe
 
-`recipes/e2fsprogs.recipe`, release 0.82:
+`recipes/e2fsprogs.recipe`, release 0.83:
 
 ```
 name: e2fsprogs
@@ -7923,7 +7936,7 @@ iproute2 and nftables (reason B in `BASE.md`).
 
 ### The recipe
 
-`recipes/libmnl.recipe`, release 0.82:
+`recipes/libmnl.recipe`, release 0.83:
 
 ```
 name: libmnl
@@ -7998,7 +8011,7 @@ the checks: at boot `rc.boot` brings the interfaces up and gives them the addres
 
 ### The recipe
 
-`recipes/iproute2.recipe`, release 0.82:
+`recipes/iproute2.recipe`, release 0.83:
 
 ```
 name: iproute2
@@ -8133,7 +8146,7 @@ nftables (reason C in `BASE.md`).
 
 ### The recipe
 
-`recipes/libnftnl.recipe`, release 0.82:
+`recipes/libnftnl.recipe`, release 0.83:
 
 ```
 name: libnftnl
@@ -8208,7 +8221,7 @@ the declaration with `nft -f` (`files/confos/confos`).
 
 ### The recipe
 
-`recipes/nftables.recipe`, release 0.82:
+`recipes/nftables.recipe`, release 0.83:
 
 ```
 name: nftables
@@ -8308,7 +8321,7 @@ declaration.
 
 ### The recipe
 
-`recipes/dropbear.recipe`, release 0.82:
+`recipes/dropbear.recipe`, release 0.83:
 
 ```
 name: dropbear
@@ -8413,7 +8426,7 @@ and the rules come only from `/etc/sudoers` and from `file` lines of the declara
 
 ### The recipe
 
-`recipes/sudo.recipe`, release 0.82:
+`recipes/sudo.recipe`, release 0.83:
 
 ```
 name: sudo
@@ -8570,7 +8583,7 @@ mechanism A; `files/confos/confos`).
 
 ### The recipe
 
-`recipes/apparmor.recipe`, release 0.82:
+`recipes/apparmor.recipe`, release 0.83:
 
 ```
 name: apparmor
@@ -8688,7 +8701,7 @@ to apply the declaration: `mksquashfs` makes the read-only image of the root of 
 
 ### The recipe
 
-`recipes/squashfs-tools.recipe`, release 0.82:
+`recipes/squashfs-tools.recipe`, release 0.83:
 
 ```
 name: squashfs-tools
@@ -8795,7 +8808,7 @@ it (reason A in `BASE.md`; `tools/confos-assemble` runs `mformat`, `mmd` and `mc
 
 ### The recipe
 
-`recipes/mtools.recipe`, release 0.82:
+`recipes/mtools.recipe`, release 0.83:
 
 ```
 name: mtools
@@ -8962,7 +8975,7 @@ it. ConfOS builds GRUB for 64-bit UEFI only.
 
 ### The recipe
 
-`recipes/grub.recipe`, release 0.82:
+`recipes/grub.recipe`, release 0.83:
 
 ```
 name: grub
@@ -9153,7 +9166,7 @@ ext4 and FAT, AppArmor as the default security module, nf_tables, namespaces, th
 
 ### The recipe
 
-`recipes/linux.recipe`, release 0.82:
+`recipes/linux.recipe`, release 0.83:
 
 ```
 name: linux
@@ -9276,7 +9289,7 @@ The book builds the kernel in chapter 10 (section 10.3), not in chapter 8.
 - The build date and the user and host names are fixed (`KBUILD_BUILD_*`): reason not recorded beyond what the
   variables do.
 
-## 8.64 confos-0.82 {#pkg-confos}
+## 8.64 confos-0.83 {#pkg-confos}
 
 `confos` is a program of ConfOS itself, written in Python: it makes the computer what the declaration says.
 `confos check` validates a declaration, `confos apply` builds the packages it names and a new generation and
@@ -9287,19 +9300,19 @@ the tool of the Law, explained in chapter 9. ConfOS needs it to apply the declar
 | | |
 |---|---|
 | Build time | less than 0.1 BU |
-| Source | `files/confos` (a folder of the ConfOS tree), 55 KiB, tree checksum `3d0de41d32a13e8de51dd587815f329ab466a7519d3a801f100c8324ae4f0820`; `tools` (a folder of the ConfOS tree), 51 KiB, tree checksum `58fdd61ef5dd41816d0c7ab926424185eff2aeabef8fd5360faf206c1a7f7f3d` |
+| Source | `files/confos` (a folder of the ConfOS tree), 55 KiB, tree checksum `b44eaf03690f49a468d7e3b015fb86cc00e291d5074fb06e3fdbd77e22ac81e6`; `tools` (a folder of the ConfOS tree), 51 KiB, tree checksum `58fdd61ef5dd41816d0c7ab926424185eff2aeabef8fd5360faf206c1a7f7f3d` |
 | Installed | 55 KiB in 1 file |
 | Needs at build time | `python`, `confpkg`, `apparmor`, `nftables`, `squashfs-tools`, `util-linux` |
 | Build folder | not measured |
 
 ### The recipe
 
-`recipes/confos.recipe`, release 0.82:
+`recipes/confos.recipe`, release 0.83:
 
 ```
 name: confos
-version: 0.82
-source: files/confos 3d0de41d32a13e8de51dd587815f329ab466a7519d3a801f100c8324ae4f0820
+version: 0.83
+source: files/confos b44eaf03690f49a468d7e3b015fb86cc00e291d5074fb06e3fdbd77e22ac81e6
 source: tools 58fdd61ef5dd41816d0c7ab926424185eff2aeabef8fd5360faf206c1a7f7f3d
 needs: python confpkg apparmor nftables squashfs-tools util-linux
 build:
@@ -9323,7 +9336,7 @@ lines as `confos apply` does. If a test fails, the build stops.
 
 ```
 IN python3 /confos/tools/confpkg build /confos/recipes/confos.recipe --sources /sources:/confos --out /packages --work /var/tmp/confpkg-work --jobs $JOBS
-IN python3 /confos/tools/confpkg install --root / /packages/confos-0.82.confpkg
+IN python3 /confos/tools/confpkg install --root / /packages/confos-0.83.confpkg
 ```
 
 Stage 3 runs these two commands for this package (see 8.1).
@@ -9358,7 +9371,7 @@ Other files
 
 Confos-boot holds the boot of ConfOS, all of it our own: process 1 (`confos-init`), the boot and shutdown scripts,
 the initramfs, and the GRUB image for UEFI. ConfOS needs it to boot (reason B in `BASE.md`). It is the last package
-of stage 3. Since 0.82 the boot script starts the SSH server before it waits for the services, reports a service
+of stage 3. Its version stays 0.82 in release 0.83. Since 0.82 the boot script starts the SSH server before it waits for the services, reports a service
 that does not stay up, and leaves the address of a `network IFACE dhcp` line to the DHCP client.
 
 | | |
@@ -9371,7 +9384,7 @@ that does not stay up, and leaves the address of a `network IFACE dhcp` line to 
 
 ### The recipe
 
-`recipes/confos-boot.recipe`, release 0.82:
+`recipes/confos-boot.recipe`, release 0.83:
 
 ```
 name: confos-boot
@@ -9535,7 +9548,7 @@ accounts, the network, the host name, the time zone, the start scripts. In ConfO
 hand. Everything the computer has and obeys is named by a line of one text, the declaration, and `confos apply` makes
 the system from it. Chapter 10 then makes the first disk from a declaration in the same way.
 
-This chapter is the reference of the declaration of ConfOS 0.82: every kind of line, how a declaration is checked
+This chapter is the reference of the declaration of ConfOS 0.83: every kind of line, how a declaration is checked
 and applied, and how the system refuses what no line records. The words are those of *What is ConfOS*: a
 **declaration** is the text that describes the computer; a **line** names one thing; to **apply** is to bring the
 computer into conformity with the declaration; the declaration **in force** is the one applied last and reported as
@@ -9554,7 +9567,7 @@ the same thing twice, for example two `account` lines for the same name, is an e
 
 Two lines are about the declaration itself:
 
-`base 0.82`
+`base 0.83`
 :   Required, exactly once. It names the release whose recipes and rules apply. A `package` line names a program and
     a version; together with the `base` line it pins the recipe and the sources from which that program is built.
     The computer keeps the tree of that release on its system partition. A second form,
@@ -9580,7 +9593,7 @@ without them the system cannot boot or apply anything.
 `package NAME VERSION`
 :   Install the program built from the recipe `recipes/NAME.recipe` of the release named by the `base` line, which
     must have that version. `package python 3.14.7` gives Python, built from `Python-3.14.7.tar.xz` by the recipe
-    of 0.82, and nothing else that no line names.
+    of 0.83, and nothing else that no line names.
 
 `package NAME VERSION RECIPE SHA256`
 :   Install a program of your own, built from `RECIPE`, a recipe file below the folder of the declaration, whose
@@ -9691,7 +9704,10 @@ parameters are refused even to root (section 9.12).
 
 The programs of `wifi` and `network IFACE dhcp` lines are not services: the boot starts them as root under a
 profile of their own, `confos-net`, which may change the network, runs only files of the image and writes only
-below `/run/confos-net`. No session can enter that profile, stop its programs, or write where they write.
+below `/run/confos-net`. No session can enter that profile, stop its programs, or write where they write. A session may read
+which file such a program runs and its checksum, as for every other process (`readlink /proc/PID/exe`,
+`sha256sum /proc/PID/exe`, the same as in the passport of its package), but not its memory: it may not attach to
+it, trace it or signal it.
 `confos services` lists them with the state `line`, and their output is in `/run/confos-net/`.
 
 Nothing else is configured. Router advertisements and the automatic configuration of addresses are off, and IPv6 is
@@ -9853,7 +9869,7 @@ ssh tester@HOST 'OPEN=/home/tester/work bash -s' < scripts/law-tests.sh
 ssh root@HOST   'OPEN=/root/work bash -s'        < scripts/law-tests.sh
 ```
 
-On ConfOS 0.82 (as on 0.81) every row printed `outside=refused`, and every row with a positive control `inside=ran`: 75 rows as
+On ConfOS 0.83 (as on 0.81 and 0.82) every row printed `outside=refused`, and every row with a positive control `inside=ran`: 75 rows as
 the user and 74 as root. A program that could not be closed in this way was left out of the base (`scriptlive` of
 util-linux, for example).
 
@@ -9877,9 +9893,9 @@ The ConfOS tree has a declaration of the whole base, `declarations/base.conf`, w
 first disk. It reads, from top to bottom:
 
 ```
-base 0.82
+base 0.83
 package linux-headers 7.1.8
-package base-files 0.82
+package base-files 0.83
 ...                                  (one line for each of the 63 packages of chapter 8)
 package confos-boot 0.82
 setting hostname confos
@@ -9891,7 +9907,7 @@ file /etc/sudoers.d/tester 0440 57ffd9aff278fe5993a0ac2476083dc8b9eca94164369543
 include keys.conf
 ```
 
-- `base 0.82` and the 63 `package` lines: the whole base of chapter 8, each program in the version its recipe
+- `base 0.83` and the 63 `package` lines: the whole base of chapter 8, each program in the version its recipe
   built.
 - Three settings, all at their defaults, written so that they are visible.
 - The address that QEMU's user network gives a virtual machine, with its gateway (chapter 10 boots the disk there).
@@ -9981,7 +9997,7 @@ When the system is up, the serial log holds these lines:
 
 ```
 CONFOS READY <identity>
-CONFOS BOOT DONE 0.82
+CONFOS BOOT DONE 0.83
 confos login:
 ```
 
@@ -9990,7 +10006,7 @@ writes its own messages to the same serial console, and one of them can break in
 check of this book, once in four boots the log held `CONFOS BOOT DONE` followed at once by a kernel message, and
 the version never came. The line `CONFOS READY <identity>` comes first; a script that waits for the system should wait
 for that line, or, better, for `confos status` over SSH to print `APPLIED <identity>`, and not for the exact line
-`CONFOS BOOT DONE 0.82`. Log in with your key:
+`CONFOS BOOT DONE 0.83`. Log in with your key:
 
 ```
 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null tester@127.0.0.1
@@ -10054,10 +10070,19 @@ the chip, each under its own licence.
 
 ### Your own kernel in the declaration
 
-In ConfOS 0.82 a kernel of your own is a recipe of your own beside the declaration, named on the `package linux` line
+In ConfOS 0.83 a kernel of your own is a recipe of your own beside the declaration, named on the `package linux` line
 with its SHA-256. The recipe below is the recipe of the base with one change: a third source, your own list of
-options, merged after the options of ConfOS and checked like them. Write it, as root on the running system, into
-the folder of the candidate declaration, `/data/confos/kernel/`:
+options, merged after the options of ConfOS and checked like them. The two files belong in the folder of the
+candidate declaration, `/data/confos/kernel/`. The system has no editor, so write them on the host, in a folder
+`kernel` (with `cat > kernel/my-hardware.config << 'EOF'` and the lines below, ended by a line `EOF`; the same for the
+recipe), and send the folder to the running system, as section 11.1 sends files:
+
+```
+tar -c kernel | ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 \
+  'tar -x --no-same-owner -C /data/confos'
+```
+
+"Living in ConfOS", section 3.6, performs every one of these steps, with a list of options for a virtual machine.
 
 `/data/confos/kernel/my-hardware.config` (an example: an Intel Ethernet controller, and the configuration readable at
 `/proc/config.gz`):
@@ -10104,17 +10129,19 @@ The sources are found without copying anything: the kernel source is among the s
 (`/system/sources`), `files/linux` is in the ConfOS tree the system keeps, and `my-hardware.config` lies beside the
 recipe. Each is checked against the checksum of its `source:` line.
 
-Then name the recipe on the `package linux` line of the declaration (in `base.conf`), check, and apply:
+Then, as root on the running system, name the recipe on the `package linux` line of the declaration, check, and
+apply:
 
 ```
 cd /data/confos
-sed -i "s|^package linux 7.1.8\$|package linux 7.1.8 kernel/linux.recipe $(sha256sum kernel/linux.recipe | cut -d' ' -f1)|" base.conf
-grep '^package linux ' base.conf
+sed -i "s|^package linux 7.1.8\$|package linux 7.1.8 kernel/linux.recipe $(sha256sum kernel/linux.recipe | cut -d' ' -f1)|" declaration.conf
+grep '^package linux ' declaration.conf
 confos check
 confos apply
 ```
 
-This was done on ConfOS 0.81 in a virtual machine with 8 processors on 28 November 2026:
+This was done on ConfOS 0.81 in a virtual machine with 8 processors on 28 November 2026 (on a disk whose base lines
+were in a file `base.conf` included by `declaration.conf`, so the `sed` and `grep` there named `base.conf`):
 
 ```
 package linux 7.1.8 kernel/linux.recipe d7d902fc59ee55ecf7548caf3b298737a3635108390a42b010a3287ff0385c5e
@@ -10179,7 +10206,7 @@ A driver lets the kernel talk to the chip. Using a wireless network needs more:
   the BlueZ programs (`bluetoothd`, `bluetoothctl`), which need D-Bus and GLib; GLib's build needs meson and ninja.
   Pairings are settings, so they too are lines of the declaration.
 
-**None of these programs is in the base of ConfOS 0.82.** The base keeps only what the system needs to boot, apply
+**None of these programs is in the base of ConfOS 0.83.** The base keeps only what the system needs to boot, apply
 its declaration, build its own packages and pass its checks, and a virtual machine has no radio. Since 0.82 the
 lines are part of ConfOS (section 9.6): `wifi IFACE FILE SHA256` for the saved networks of an interface and
 `network IFACE dhcp` for an address given by the network. The programs come in as packages of your own, by recipes
@@ -10206,7 +10233,7 @@ and the system starts. The kernel writes its messages to the screen as well as t
 (`console=tty0 console=ttyS0,115200` in the boot entry), and a login prompt is kept on the first virtual terminal and
 on the serial port; log in there with an account that has a `password` line, or over the network with your key.
 
-Writing to a real computer and booting it has not yet been observed for ConfOS 0.82 (nor for 0.81).
+Writing to a real computer and booting it has not yet been observed for ConfOS 0.83 (nor for 0.81 and 0.82).
 
 # 11. The end
 
@@ -10361,7 +10388,7 @@ Breaking
 ## The terms of this book
 
 Base
-:   The packages of a release of ConfOS: 63 in 0.82. A program is in the base only if without it the system could
+:   The packages of a release of ConfOS: 63 in 0.83. A program is in the base only if without it the system could
     not boot, apply its declaration, build its own packages or pass its checks.
 
 BU
@@ -10434,7 +10461,7 @@ list is made from the `needs:` lines of `recipes/`.
 linux-headers-7.1.8
 :   Needs: only the build set. Needed by: glibc.
 
-base-files-0.82
+base-files-0.83
 :   Needs: only the build set. Needed by: no recipe names it.
 
 iana-etc-20260805
@@ -10614,7 +10641,7 @@ grub-2.14
 linux-7.1.8
 :   Needs: bc, flex, bison, elfutils, openssl, perl. Needed by: no recipe names it.
 
-confos-0.82
+confos-0.83
 :   Needs: python, confpkg, apparmor, nftables, squashfs-tools, util-linux. Needed by: no recipe names it.
 
 confos-boot-0.82
@@ -10646,7 +10673,7 @@ BSD-2-Clause
 :   file-5.48, bc-7.0.3, flex-2.6.4, mpdecimal-4.0.1.
 
 MIT (ConfOS)
-:   base-files-0.82, confpkg-0.82, confos-0.82, confos-boot-0.82.
+:   base-files-0.83, confpkg-0.82, confos-0.83, confos-boot-0.82.
 
 LGPL-2.1-or-later
 :   glibc-2.44, libxcrypt-4.5.2, libmnl-1.0.5.
@@ -10723,5 +10750,5 @@ X11 (MIT-style)
 Zlib
 :   zlib-1.3.2.
 
-The sources that only the update states of 0.82 use (`tzdata2026f.tar.gz`, `iana-etc-20261119.tar.gz`) have
+The sources that only the update states of 0.83 use (`tzdata2026f.tar.gz`, `iana-etc-20261119.tar.gz`) have
 the licences of the versions above.

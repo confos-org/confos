@@ -9,7 +9,7 @@ documentclass: report
 
 ## About this book
 
-*Building ConfOS* ends with a computer that boots ConfOS 0.82 and builds all of its packages again by itself. This
+*Building ConfOS* ends with a computer that boots ConfOS 0.83 and builds all of its packages again by itself. This
 book is about the days after that: how to read the declaration of your computer, how to bring a program onto it, how
 to set it up, where your own work runs, what a refusal means, and how ConfOS is updated.
 
@@ -24,23 +24,75 @@ examples.
 
 ## How the examples were made
 
-Every command in this book was performed in a virtual machine (QEMU with KVM, 4 processors, 8 GiB of memory) booted
-from the disk that chapter 10 of *Building ConfOS* assembles. The sections that ConfOS 0.82 changed (3.3 Language,
-3.5 and 3.6 on the network and Wi-Fi, 3.8 and 5.4 on services, 5.3 on failed applications, 7.2 and the reference in
-chapter 8) were performed on ConfOS 0.82 on 29 November 2026 between 04:22 and 04:34 UTC; the other sections were
-performed on ConfOS 0.81 on 29 November 2026 between 00:13 and 01:01 UTC, and 0.82 behaves the same there (where an
-output names the release, it says 0.81). That disk was assembled from `declarations/law.conf` of the ConfOS tree: the declaration of the base with
-three opened folders added (`/home/tester/work`, `/root/work`, `/home/tester/build`). The outputs are shown as the
-machine printed them, shortened only where a line says so.
+This book starts where *Building ConfOS* ends: on the computer that its chapters 10 and 11 leave. That is the disk
+that its section 10.2 assembles from `declarations/base.conf`, booted as in its section 10.3, with the line
+`open /home/tester/build` of its section 11.1 applied. Every command in this book was performed on such a computer,
+ConfOS 0.83 in a virtual machine (QEMU with KVM, 4 processors, 8 GiB of memory), on 29 November 2026 between
+06:48 and 07:10 UTC, in the order of the book, from section 1.1 to the end of chapter 8, the Wi-Fi of section 3.6
+included. Perform the book in its order and you see the outputs it shows, with three differences: the times and
+dates; the identities of the declarations (a SHA-256 that covers `keys.conf`, which holds your own keys); and the
+line numbers that the shell adds to its messages (see below).
 
-The commands were sent to the machine over SSH, one after another, into one shell. Two things follow from that:
+There are two computers. **The machine** is the computer that runs ConfOS. **The other computer** is the host of
+*Building ConfOS*, where the ConfOS tree (`$CONFOS`) and the sources (`$SRC`) of its section 2.4 are, and the key
+pair whose public key `keys.conf` names. Commands typed on the other computer have the prompt `$`. So that
+`ssh root@confos` reaches the machine (port 2222 of *Building ConfOS* 10.3), add these lines to `~/.ssh/config` on
+the other computer:
 
-- a message of the shell about a command it could not start names the line of its input, for example
-  `bash: line 7: ./hello.sh: Permission denied`; typed at a prompt, the same message has no `line 7:`;
-- the prompts in this book are written as `ACCOUNT@HOST:FOLDER$` (or `#` for root).
+```
+Host confos
+    HostName 127.0.0.1
+    Port 2222
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null
+    LogLevel ERROR
+    ServerAliveInterval 5
+    ServerAliveCountMax 3
+```
 
-The accounts are `tester` (from the base declaration), `sam` (added in chapter 3) and `root`. The host name is
-`confos` until chapter 3 changes it to `workbench`.
+The machine makes a new host key at every boot, so `ssh` is told not to remember it and not to warn about it; the
+last two lines end a connection within 15 seconds when the machine restarts. Then:
+
+```
+$ ssh root@confos confos status
+APPLIED b80b880431644a8d07296f636bf620bfa08402c506b221d783362b2e63fbde6a
+```
+
+Commands typed on the machine have the prompt `ACCOUNT@HOST:FOLDER$`, or `#` for root. Log in with
+`ssh root@confos`, `ssh tester@confos`, and from section 3.1 on `ssh sam@confos`. A session on the machine ends when
+the machine restarts after an application; log in again.
+
+The commands of each example were sent over SSH, one after another, into one login shell of the account its prompt
+names, started from the other computer as `ssh ACCOUNT@confos bash -l -s` with the commands on its standard input.
+So a message of the shell about a command it could not start names the line of its input, for example
+`bash: line 7: ./hello.sh: Permission denied`; typed at a prompt of an interactive session (`ssh ACCOUNT@confos`
+alone), the same message begins with `-bash:` and has no `line 7:`. The option `-l` matters: it makes the shell read
+`/etc/profile`, which sets the search path and the language of the session. If you send the commands on the standard
+input of `ssh ACCOUNT@confos` without a command, they run in the shell that the SSH server starts for the account:
+its messages begin with `-bash: line N:`, and because it is not interactive and was not given `-l`, bash does not
+read `/etc/profile` there, so the search path is the one the SSH server sets, `/usr/bin:/bin` (section 5.2).
+
+The accounts are `tester` (from the base declaration), `sam` (added in section 3.1) and `root`. The host name is
+`confos` until section 3.2 changes it to `workbench`.
+
+## Changes of this text
+
+29 November 2026, after the first check of this book (on its text for 0.81) by the case party: the book now starts
+from the computer that *Building ConfOS* leaves (before, its examples were made on a disk assembled from `law.conf`,
+with a separate `base.conf`); the steps that bring recipes, sources and other files onto the computer are commands
+(sections 2.2, 3.6 and 7.1); every application is a command, the function `confos_apply` of section 1.3, with what it
+printed; and every example was performed again on 0.82, in the order of the book, so that the outputs are those of
+one machine from section 1.1 to the end.
+
+29 November 2026, after the second check by the case party: the preface says how the shells of the examples were
+started (`ssh ACCOUNT@confos bash -l -s`) and what the other ways of sending commands print (`-bash:` in the messages,
+the search path `/usr/bin:/bin`); section 5.2 says which shells have which search path. No output changed.
+
+29 November 2026, the text for ConfOS 0.83: every example performed again on 0.83, in the order of the book, so the
+identities and the outputs are those of 0.83. Section 3.6 waits for the join of `wlan0` before it shows the logs
+(after the third check by the case party: the logs were read before the join had happened, see there), shows the
+tab that `wpa_passphrase` prints, and shows what a session may read of the programs of `wifi` and `network IFACE
+dhcp` lines since 0.83: which file runs and its SHA-256, not their memory; chapter 8 says the same.
 
 # 1. The declaration
 
@@ -52,31 +104,25 @@ sources, files to place) lie beside the declaration, in that folder or below it.
 
 ```
 root@confos:~# ls -l /data/confos
-total 16
--rw-r--r-- 1 root root 1932 Nov 28 16:33 base.conf
--rw-r--r-- 1 root root  252 Nov 28 16:33 declaration.conf
--rw-r--r-- 1 root root  204 Nov 28 16:33 keys.conf
--rw-r--r-- 1 root root   35 Nov 28 16:33 sudoers-tester
-root@confos:~# cat /data/confos/declaration.conf
-# The base declaration plus three opened folders: the checks of the Law (scripts/law-tests.sh)
-# and the system building its own packages under the Law (REBUILD-LAW.tsv).
-include base.conf
-open /home/tester/work
-open /root/work
-open /home/tester/build
+total 12
+-rw-r--r-- 1 root root 1956 Nov 29 06:48 declaration.conf
+-rw-r--r-- 1 root root  204 Nov 29 06:43 keys.conf
+-rw-r--r-- 1 root root   35 Nov 29 06:43 sudoers-tester
 ```
 
-The declaration is one description in three files: `declaration.conf` includes `base.conf`, and `base.conf` includes
-`keys.conf`. `sudoers-tester` is not a part of the description; it is a file that a line of `base.conf` places into
-the image. Everything in `base.conf` except its 63 `package` lines:
+The declaration is one description in two files: `declaration.conf` includes `keys.conf`, the file of SSH keys that
+you wrote in *Building ConfOS* 10.2. `sudoers-tester` is not a part of the description; it is a file that a line of
+`declaration.conf` places into the image. `declaration.conf` is `declarations/base.conf` of the ConfOS tree under the
+name that the disk always gives to the main file (which is why its first line calls it the declaration of the base
+system), with the line of *Building ConfOS* 11.1 at its end. Everything in it except its 63 `package` lines:
 
 ```
-root@confos:~# grep -v "^package" /data/confos/base.conf
-# ConfOS: the declaration of the base system (release 0.81).
+root@confos:~# grep -v "^package" /data/confos/declaration.conf
+# ConfOS: the declaration of the base system (release 0.83).
 # Every package of the base, the settings of a virtual machine, an account for a person.
 # The SSH keys are in a second file of the same description (keys.conf), written by whoever
 # builds the system: see INTERFACE.md.
-base 0.81
+base 0.83
 setting hostname confos
 setting timezone Etc/UTC
 setting locale C.UTF-8
@@ -84,6 +130,7 @@ network auto 10.0.2.15/24 10.0.2.2
 account tester 1000 1000 users /bin/bash /home/tester
 file /etc/sudoers.d/tester 0440 57ffd9aff278fe5993a0ac2476083dc8b9eca94164369543970daa388df28992 sudoers-tester
 include keys.conf
+open /home/tester/build
 ```
 
 ## 1.2 How to read a line
@@ -96,19 +143,19 @@ Anyone can read the declaration in force, without root: `confos show` prints eve
 words gives the kinds of lines a declaration uses:
 
 ```
-root@confos:/data/confos# confos show | grep -v '^#' | awk 'NF {print $1}' | sort | uniq -c
+root@confos:~# confos show | grep -v '^#' | awk 'NF {print $1}' | sort | uniq -c
       1 account
       2 authorized-key
       1 base
       1 file
-      2 include
+      1 include
       1 network
-      3 open
+      1 open
      63 package
       3 setting
 ```
 
-ConfOS 0.82 knows fifteen kinds of lines:
+ConfOS 0.83 knows fifteen kinds of lines:
 
 | kind | names | chapter |
 |---|---|---|
@@ -133,25 +180,28 @@ Every declaration has an identity, a SHA-256 that names it. `confos check` reads
 its identity; `confos status` prints the identity of the declaration in force:
 
 ```
+root@confos:~# cd /data/confos
 root@confos:/data/confos# confos check
-OK 097da4e69813e5774a098eb957d69ac710b079ea0048a3d6a9c3c6824d352a94 75 lines
-root@confos:~# confos status
-APPLIED 4828680fd99e4f1333300d3a0146f5246c5f9208eddaf4910de25313845974aa
+OK b80b880431644a8d07296f636bf620bfa08402c506b221d783362b2e63fbde6a 73 lines
+root@confos:/data/confos# confos status
+APPLIED b80b880431644a8d07296f636bf620bfa08402c506b221d783362b2e63fbde6a
 ```
 
-When the two identities are equal, the candidate is the law. Here they differ although nobody has edited a file: the
-disk was assembled from a main file named `law.conf`, and on the disk the main file is named `declaration.conf`.
-The name of the main file is part of the identity, so the same lines under another name are another declaration.
-The first application in chapter 2 makes the two equal; from then on they stay equal until a file is edited.
+When the two identities are equal, as here, the candidate is the law. They stay equal until a file of the
+declaration is edited.
 
 For a declaration of several files the identity is the SHA-256 of a short list: for each file, in the order the
 files are read (the main file first, each included file where its `include` line stands), its name, a zero byte,
 the SHA-256 of its bytes, and a new line. You can compute it yourself:
 
 ```
-root@confos:/data/confos# for f in declaration.conf base.conf keys.conf; do printf '%s\0%s\n' $f $(sha256sum < $f | cut -d' ' -f1); done | sha256sum
-097da4e69813e5774a098eb957d69ac710b079ea0048a3d6a9c3c6824d352a94  -
+root@confos:/data/confos# for f in declaration.conf keys.conf; do printf '%s\0%s\n' $f $(sha256sum < $f | cut -d' ' -f1); done | sha256sum
+b80b880431644a8d07296f636bf620bfa08402c506b221d783362b2e63fbde6a  -
 ```
+
+The name of the main file is part of the identity, so the same lines under another name are another declaration.
+That is why *Building ConfOS* 10.2 says that the first application of a disk assembled from `base.conf` makes a new
+generation: on the disk the main file is called `declaration.conf`.
 
 A line that you have written and not yet applied is not law. The way from a candidate to the law is always the same:
 
@@ -161,24 +211,36 @@ A line that you have written and not yet applied is not law. The way from a cand
    else, and the computer restarts into it;
 4. `confos status` prints `APPLIED` and the new identity. This is the report of success.
 
-Because the connection ends with the restart, wait like this from another computer, where `$NEW` is the identity that
-`confos check` printed:
+Because the connection ends with the restart, apply from the other computer and wait there. Every application in
+this book is done with this shell function; type it once into the shell of the other computer (and again in every
+new shell there):
 
 ```
-ssh root@HOST 'confos apply' &
-until ssh root@HOST confos status 2>/dev/null | grep -q "^APPLIED $NEW"; do sleep 5; done
+confos_apply() {
+  local new
+  new=$(ssh root@confos 'confos check' | cut -d' ' -f2)
+  ssh root@confos 'confos apply' | grep -v '^installed '
+  until ssh root@confos 'confos status' 2>/dev/null | grep -qx "APPLIED $new"; do sleep 5; done
+  ssh root@confos 'confos status'
+}
 ```
 
-The applications of chapters 2 to 6 took between 31 and 55 seconds each from `confos apply` to `APPLIED`, including
-the restart and the building of the small packages they needed; one that builds a kernel of your own (section 3.6)
-takes several minutes.
+It takes the new identity from `confos check`, runs `confos apply` on the machine and shows what it prints (without
+the lines `installed NAME-VERSION`, one for each package of the new root), waits until the machine is up again with
+the new declaration in force, and prints the report of success, `APPLIED` and the new identity. If `confos apply`
+refuses the declaration, it prints `confos: REASON` and nothing changes; the loop then waits in vain, so stop it with
+Ctrl+C.
+
+The applications of this book took between 31 and 55 seconds each, from `confos_apply` to its last
+line, including the restart and the building of the small packages they needed; one that builds a kernel of your own
+(section 3.6) took 7 minutes 29 seconds.
 
 # 2. A program: a recipe and a line
 
 ## 2.1 Programs of the base
 
 `package NAME VERSION` installs a program of the base: it is built from the recipe `recipes/NAME.recipe` of the
-release that the `base` line names, and that recipe must have that version. The 63 lines of `base.conf` are of this
+release that the `base` line names, and that recipe must have that version. The 63 `package` lines of the base declaration are of this
 form, for example `package python 3.14.7` or `package nftables 1.1.7`. A program of the base that you do not need
 can be left out by removing its line, as long as the system keeps the seven packages it cannot do without
 (base-files, glibc, bash, linux, confos-boot, confos, confpkg).
@@ -207,7 +269,7 @@ The instruction in its file `INSTALL` is:
      make install
 ```
 
-As a recipe, saved as `/data/confos/programs/hello/hello.recipe` with the source beside it:
+As a recipe:
 
 ```
 name: hello
@@ -226,22 +288,54 @@ make DESTDIR=$DEST install
 :   Install into the empty folder `$DEST` instead of into the running system. What lies in `$DEST` afterwards is the
     content of the package.
 
+### Bringing the source and the recipe
+
+The recipe and its source lie beside the declaration, here in `/data/confos/programs/hello/`. They are made on the
+other computer and sent to the machine: the machine has no name servers until section 3.6, so it cannot download,
+and its base has no editor (chapter 7 brings one). On the other computer, in a folder of your own:
+
+```
+$ mkdir -p programs/hello
+$ curl -fL -o programs/hello/hello-2.12.3.tar.gz https://ftp.gnu.org/gnu/hello/hello-2.12.3.tar.gz
+$ sha256sum programs/hello/hello-2.12.3.tar.gz
+0d5f60154382fee10b114a1c34e785d8b1f492073ae2d3a6f7b147687b366aa0  programs/hello/hello-2.12.3.tar.gz
+$ cat > programs/hello/hello.recipe << 'EOF'
+> name: hello
+> version: 2.12.3
+> source: hello-2.12.3.tar.gz 0d5f60154382fee10b114a1c34e785d8b1f492073ae2d3a6f7b147687b366aa0
+> build:
+> ./configure --prefix=/usr
+> make
+> make DESTDIR=$DEST install
+> EOF
+$ tar -c programs/hello | ssh root@confos 'tar -x --no-same-owner -C /data/confos'
+```
+
+(`curl` also prints a table of its progress, left out here.) The checksum that `sha256sum` prints must be the one
+above. The SSH server of ConfOS has no file transfer of its own, so files travel through `tar`; `--no-same-owner`
+makes root the owner of what arrives, so that root may change or remove it later.
+
 ### The line
 
 The line names the recipe and its SHA-256. A line without the checksum is refused, and the message tells the
 checksum that the file has:
 
 ```
+root@confos:~# cd /data/confos
+root@confos:/data/confos# ls -l programs/hello
+total 1168
+-rw-rw-r-- 1 root root 1189208 Nov 29 06:49 hello-2.12.3.tar.gz
+-rw-rw-r-- 1 root root     186 Nov 29 06:49 hello.recipe
 root@confos:/data/confos# echo "package hello 2.12.3 programs/hello/hello.recipe" >> declaration.conf
 root@confos:/data/confos# confos check; echo "exit $?"
-confos: declaration.conf:7: package hello 2.12.3 programs/hello/hello.recipe: a recipe beside the declaration needs its SHA-256 on the line ('package NAME VERSION RECIPE SHA256'); the file programs/hello/hello.recipe has sha256 2f0ef9483f04ce421f2513d2361e6917a2484388d307b7063630566a6d077b69
+confos: declaration.conf:77: package hello 2.12.3 programs/hello/hello.recipe: a recipe beside the declaration needs its SHA-256 on the line ('package NAME VERSION RECIPE SHA256'); the file programs/hello/hello.recipe has sha256 2f0ef9483f04ce421f2513d2361e6917a2484388d307b7063630566a6d077b69
 exit 1
 root@confos:/data/confos# sed -i '$d' declaration.conf
 root@confos:/data/confos# echo "package hello 2.12.3 programs/hello/hello.recipe $(sha256sum programs/hello/hello.recipe | cut -d" " -f1)" >> declaration.conf
 root@confos:/data/confos# tail -1 declaration.conf
 package hello 2.12.3 programs/hello/hello.recipe 2f0ef9483f04ce421f2513d2361e6917a2484388d307b7063630566a6d077b69
 root@confos:/data/confos# confos check
-OK ce467ebb8fca573f5f7018ee3825a1374091ef807aaa0b3c7bc3a4a64e6f394a 76 lines
+OK bf793b9e5487734e038642dfef66fda94ff4bd3adbe630cbd57a8664f582573b 74 lines
 ```
 
 The checksum is a word of the line, so the identity of the declaration covers the recipe: change one byte of the
@@ -249,19 +343,19 @@ recipe and the line no longer fits it.
 
 ### Applying
 
+On the other computer, with the function of section 1.3:
+
 ```
-root@confos:/data/confos# confos apply
-APPLYING ce467ebb8fca573f5f7018ee3825a1374091ef807aaa0b3c7bc3a4a64e6f394a
+$ confos_apply
+APPLYING bf793b9e5487734e038642dfef66fda94ff4bd3adbe630cbd57a8664f582573b
 building hello 2.12.3 from /data/confos/work/recipes/hello/hello.recipe
-SELECTED ce467ebb8fca573f5f7018ee3825a1374091ef807aaa0b3c7bc3a4a64e6f394a; restarting; after the restart `confos status` prints APPLIED ce467ebb8fca573f5f7018ee3825a1374091ef807aaa0b3c7bc3a4a64e6f394a
+SELECTED bf793b9e5487734e038642dfef66fda94ff4bd3adbe630cbd57a8664f582573b; restarting; after the restart `confos status` prints APPLIED bf793b9e5487734e038642dfef66fda94ff4bd3adbe630cbd57a8664f582573b
+APPLIED bf793b9e5487734e038642dfef66fda94ff4bd3adbe630cbd57a8664f582573b
 ```
 
-(`confos apply` also prints one line `installed NAME-VERSION` for each package of the new root; those lines are
-left out here and in the rest of the book.) After the restart:
+After the restart, logged in again:
 
 ```
-root@confos:~# confos status
-APPLIED ce467ebb8fca573f5f7018ee3825a1374091ef807aaa0b3c7bc3a4a64e6f394a
 root@confos:~# hello
 Hello, world!
 root@confos:~# command -v hello
@@ -283,13 +377,15 @@ name hello
 version 2.12.3
 source hello-2.12.3.tar.gz sha256 0d5f60154382fee10b114a1c34e785d8b1f492073ae2d3a6f7b147687b366aa0
 recipe hello.recipe sha256 2f0ef9483f04ce421f2513d2361e6917a2484388d307b7063630566a6d077b69
-built-with apparmor-4.1.8 autoconf-2.73 ... (the 63 packages of the base) ... declaration-4828680fd99e4f1333300d3a0146f5246c5f9208eddaf4910de25313845974aa ... zstd-1.5.7
+built-with apparmor-4.1.8 autoconf-2.73 ... (the 63 packages of the base) ... declaration-b80b880431644a8d07296f636bf620bfa08402c506b221d783362b2e63fbde6a ... zstd-1.5.7
 dir usr 0755 0:0
 dir usr/bin 0755 0:0
 file usr/bin/hello 0755 0:0 65048 73665010f2058087344310f693460d6661e44046bdf8bf584cc7b220de344d64
 root@confos:~# ls -l /system/packages/hello-*
--rw-r--r-- 1 root root 23344 Nov 29 00:49 /system/packages/hello-2.12.3.confpkg
+-rw-r--r-- 1 root root 23336 Nov 29 06:49 /system/packages/hello-2.12.3.confpkg
 ```
+
+(The line `built-with` is one long line; the middle of it is left out here.)
 
 The package holds one file, `/usr/bin/hello`. The manual page, the info pages and the translations that
 `make install` wrote were removed by the package tool, which leaves documentation out of every package (section 8.5).
@@ -299,16 +395,16 @@ The package holds one file, `/usr/bin/hello`. The manual page, the info pages an
 Remove the line and apply, and what the line brought is no longer on the computer:
 
 ```
+root@confos:~# cd /data/confos
 root@confos:/data/confos# sed -i '/^package hello /d' declaration.conf
 root@confos:/data/confos# confos check
-OK 097da4e69813e5774a098eb957d69ac710b079ea0048a3d6a9c3c6824d352a94 75 lines
-root@confos:/data/confos# confos apply
-APPLYING 097da4e69813e5774a098eb957d69ac710b079ea0048a3d6a9c3c6824d352a94
-SELECTED 097da4e69813e5774a098eb957d69ac710b079ea0048a3d6a9c3c6824d352a94; restarting; after the restart `confos status` prints APPLIED 097da4e69813e5774a098eb957d69ac710b079ea0048a3d6a9c3c6824d352a94
-root@confos:~# confos status
-APPLIED 097da4e69813e5774a098eb957d69ac710b079ea0048a3d6a9c3c6824d352a94
+OK b80b880431644a8d07296f636bf620bfa08402c506b221d783362b2e63fbde6a 73 lines
+$ confos_apply
+APPLYING b80b880431644a8d07296f636bf620bfa08402c506b221d783362b2e63fbde6a
+SELECTED b80b880431644a8d07296f636bf620bfa08402c506b221d783362b2e63fbde6a; restarting; after the restart `confos status` prints APPLIED b80b880431644a8d07296f636bf620bfa08402c506b221d783362b2e63fbde6a
+APPLIED b80b880431644a8d07296f636bf620bfa08402c506b221d783362b2e63fbde6a
 root@confos:~# hello; echo "exit $?"
-bash: line 5: hello: command not found
+bash: line 3: hello: command not found
 exit 127
 root@confos:~# ls /usr/lib/confpkg/hello.passport /system/packages/hello-*
 ls: cannot access '/usr/lib/confpkg/hello.passport': No such file or directory
@@ -321,12 +417,12 @@ hello.recipe
 The serial console showed what the new generation removed once it had started:
 
 ```
-removing /system/generations/ce467ebb8fca573f5f7018ee3825a1374091ef807aaa0b3c7bc3a4a64e6f394a (no line of the declaration in force brings it)
+removing /system/generations/0ee21754763906aff2a6e6577c1066f5ee6e7ef126d57ff593dcf082b1c76486 (no line of the declaration in force brings it)
 removing /system/packages/hello-2.12.3.confpkg (no line of the declaration in force brings it)
 ```
 
 The recipe and the source stay in `/data/confos`: they are your files, and the next time you write the line, the
-program is built from them again. The identity is again `097da4e6...`, the same as before the line was added: the
+program is built from them again. The identity is again `9b9740b9...`, the same as before the line was added: the
 same files are the same declaration, and now it is also the one in force.
 
 ## 2.4 Any build instruction becomes a recipe and a line
@@ -392,39 +488,64 @@ exit 1
 ```
 
 An account for `sam`, with a key to log in (the key of `tester`, copied for the example; the keys are shortened
-here):
+here), a password for the console with a hash made by `openssl passwd`, and a group:
 
 ```
+root@confos:~# cd /data/confos
 root@confos:/data/confos# echo "account sam auto auto users /bin/bash /home/sam" >> declaration.conf
 root@confos:/data/confos# grep '^authorized-key tester' keys.conf | sed 's/^authorized-key tester /authorized-key sam /' >> keys.conf
 root@confos:/data/confos# cut -c1-40 keys.conf
 authorized-key root ssh-ed25519 AAAAC3Nz
 authorized-key tester ssh-ed25519 AAAAC3
 authorized-key sam ssh-ed25519 AAAAC3Nza
+root@confos:/data/confos# openssl passwd -6 -salt examplesalt "an example password"
+$6$examplesalt$7gi4onMIkp1RSHsSDRwvdfgl70cP0ONFues2N36d6PxhsRNzlTEEdxn0JRmmsFGt5j9Cd1nArp9Ervb6AxX/I1
+root@confos:/data/confos# echo "password sam $(openssl passwd -6 -salt examplesalt "an example password")" >> declaration.conf
+root@confos:/data/confos# echo "group staff 2000" >> declaration.conf
+root@confos:/data/confos# tail -3 declaration.conf | cut -c1-60
+account sam auto auto users /bin/bash /home/sam
+password sam $6$examplesalt$7gi4onMIkp1RSHsSDRwvdfgl70cP0ONF
+group staff 2000
+root@confos:/data/confos# confos check
+OK cea0cc2b4c91e8346be18b102878852f5c4982540d9f3ede6f6899a343fb26eb 77 lines
 ```
 
-After the application (together with the settings of the next sections):
+Use a salt of your own, or leave `-salt` out. Apply, on the other computer:
 
 ```
-root@workbench:~# id sam
+$ confos_apply
+APPLYING cea0cc2b4c91e8346be18b102878852f5c4982540d9f3ede6f6899a343fb26eb
+SELECTED cea0cc2b4c91e8346be18b102878852f5c4982540d9f3ede6f6899a343fb26eb; restarting; after the restart `confos status` prints APPLIED cea0cc2b4c91e8346be18b102878852f5c4982540d9f3ede6f6899a343fb26eb
+APPLIED cea0cc2b4c91e8346be18b102878852f5c4982540d9f3ede6f6899a343fb26eb
+```
+
+After the restart:
+
+```
+root@confos:~# id sam
 uid=1001(sam) gid=1001(sam) groups=1001(sam),999(users)
-root@workbench:~# grep ^sam: /etc/passwd
+root@confos:~# grep ^sam: /etc/passwd
 sam:x:1001:1001:sam:/home/sam:/bin/bash
-root@workbench:~# ls -ld /home/sam
-drwxr-x--- 3 sam sam 4096 Nov 29 01:51 /home/sam
+root@confos:~# grep ^sam: /etc/shadow | cut -c1-40
+sam:$6$examplesalt$7gi4onMIkp1RSHsSDRwvd
+root@confos:~# getent group staff
+staff:x:2000:
+root@confos:~# ls -ld /home/sam
+drwxr-x--- 3 sam sam 4096 Nov 29 06:51 /home/sam
 ```
 
 `auto` gave 1001, because the numbers are handed out in the order of the lines from 1000, and 1000 is taken by
 `tester`. The declaration does not promise this number: on another computer, with other lines, it may be another.
 Write the number when it matters.
 
-The new home already holds the start files of the shells and of a few programs, empty and owned by root:
+The new home already holds the start files of the shells and of a few programs, empty and owned by root (logged in
+as `sam`: `ssh sam@confos`):
 
 ```
-sam@workbench:~$ ls -la
+sam@confos:~$ ls -la
 total 12
-drwxr-x--- 3 sam  sam  4096 Nov 29 01:51 .
-drwxr-xr-x 4 root root 4096 Nov 29 01:51 ..
+drwxr-x--- 3 sam  sam  4096 Nov 29 06:51 .
+drwxr-xr-x 4 root root 4096 Nov 29 06:51 ..
 -rw-r--r-- 1 root root    0 Jan  1  2026 .bash_login
 -rw-r--r-- 1 root root    0 Jan  1  2026 .bash_logout
 -rw-r--r-- 1 root root    0 Jan  1  2026 .bash_profile
@@ -433,27 +554,15 @@ drwxr-xr-x 4 root root 4096 Nov 29 01:51 ..
 -rw-r--r-- 1 root root    0 Jan  1  2026 .inputrc
 -rw-r--r-- 1 root root    0 Jan  1  2026 .pdbrc
 -rw-r--r-- 1 root root    0 Jan  1  2026 .profile
-drwxr-xr-x 2 root root 4096 Nov 29 01:51 .ssh
+drwxr-xr-x 2 root root 4096 Nov 29 06:51 .ssh
 ```
 
 A start file is code that a program runs by itself; written by the account, it would run commands that no line
 records. So these files are part of the image, and they cannot be changed.
 
-A password for the console, with a hash made by `openssl passwd`:
-
-```
-root@workbench:/data/confos# openssl passwd -6 -salt examplesalt "an example password"
-$6$examplesalt$7gi4onMIkp1RSHsSDRwvdfgl70cP0ONFues2N36d6PxhsRNzlTEEdxn0JRmmsFGt5j9Cd1nArp9Ervb6AxX/I1
-root@workbench:/data/confos# echo "password sam $(openssl passwd -6 -salt examplesalt "an example password")" >> declaration.conf
-```
-
-and, after the application, `grep ^sam: /etc/shadow | cut -c1-40` prints `sam:$6$examplesalt$7gi4onMIkp1RSHsSDRwvd`.
-Use a salt of your own, or leave `-salt` out. Over SSH only keys are accepted; a password is for the console. Keep a
-`password` line for at least one account that may use `sudo` or for root: chapter 5 shows when the console is the
-only way left into the computer.
-
-`group staff 2000` makes a group (`getent group staff` prints `staff:x:2000:`). A right is a file: the base
-declaration lets `tester` use `sudo` through the line `file /etc/sudoers.d/tester ...` (section 8.1).
+Over SSH only keys are accepted; a password is for the console. Keep a `password` line for at least one account that
+may use `sudo` or for root: chapter 5 shows when the console is the only way left into the computer. A right is a
+file: the base declaration lets `tester` use `sudo` through the line `file /etc/sudoers.d/tester ...` (section 8.1).
 
 ## 3.2 Time
 
@@ -472,29 +581,35 @@ ln: failed to create symbolic link '/etc/localtime': Read-only file system
 exit 1
 ```
 
-(`date` prints the time it was asked to set, but the clock did not change.) With the line:
+(`date` prints the time it was asked to set, but the clock did not change.) With the line, and in the same edit
+the host name (section 3.4) and the language (section 3.3), which are settings too:
 
 ```
-root@confos:/data/confos# sed -i -e 's/^setting hostname confos$/setting hostname workbench/' -e 's|^setting timezone Etc/UTC$|setting timezone Europe/Berlin|' -e 's/^setting locale C.UTF-8$/setting locale en_US.UTF-8/' base.conf
-root@confos:/data/confos# grep ^setting base.conf
+root@confos:~# cd /data/confos
+root@confos:/data/confos# sed -i -e 's/^setting hostname confos$/setting hostname workbench/' -e 's|^setting timezone Etc/UTC$|setting timezone Europe/Berlin|' -e 's/^setting locale C.UTF-8$/setting locale en_US.UTF-8/' declaration.conf
+root@confos:/data/confos# grep ^setting declaration.conf
 setting hostname workbench
 setting timezone Europe/Berlin
 setting locale en_US.UTF-8
 root@confos:/data/confos# confos check
-OK 35d543c1ff1d0e5983f9a49aac44fe8f569d983ee375d6ebb9579fe373f14794 77 lines
+OK 2b5caa9ee529adf34ecadce0038f87bf0f909ae957812a696d8e6551477a6f02 77 lines
+$ confos_apply
+APPLYING 2b5caa9ee529adf34ecadce0038f87bf0f909ae957812a696d8e6551477a6f02
+SELECTED 2b5caa9ee529adf34ecadce0038f87bf0f909ae957812a696d8e6551477a6f02; restarting; after the restart `confos status` prints APPLIED 2b5caa9ee529adf34ecadce0038f87bf0f909ae957812a696d8e6551477a6f02
+APPLIED 2b5caa9ee529adf34ecadce0038f87bf0f909ae957812a696d8e6551477a6f02
 ```
 
-and after the application:
+After the restart the prompt shows the new host name:
 
 ```
 root@workbench:~# hostname; date; locale | head -2
 workbench
-Sun Nov 29 01:51:54 CET 2026
-LANG=C.UTF-8
-LC_CTYPE="C.UTF-8"
+Sun Nov 29 07:52:14 AM CET 2026
+LANG=en_US.UTF-8
+LC_CTYPE="en_US.UTF-8"
 ```
 
-The time zone is in force. The language is not; the next section says why.
+The time zone and the language are in force (section 3.3).
 
 ## 3.3 Language
 
@@ -502,37 +617,29 @@ The time zone is in force. The language is not; the next section says why.
 :   `C.UTF-8` (the default), `en_US.UTF-8`, `C` or `POSIX`: the language (`LANG`) of every session, login shells and
     SSH commands alike, and of every service.
 
-The declaration of the base names the default in `base.conf`, so that it is visible. To use American English, change
-that line (a second `setting locale` line would be refused as a duplicate) and apply:
+Section 3.2 changed this line of the declaration to `en_US.UTF-8` (a second `setting locale` line would be refused as
+a duplicate). After that application:
 
 ```
-root@confos:/data/confos# grep -n '^setting locale' base.conf
-71:setting locale C.UTF-8
-root@confos:/data/confos# sed -i 's/^setting locale C.UTF-8$/setting locale en_US.UTF-8/' base.conf
-root@confos:/data/confos# grep -n '^setting locale' base.conf
-71:setting locale en_US.UTF-8
-root@confos:/data/confos# confos apply
-SELECTED b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9; restarting; after the restart `confos status` prints APPLIED b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9
-(serial console of the restart)
-CONFOS READY b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9
-CONFOS BOOT DONE 0.82
-root@confos:~# cat /etc/locale.conf
+root@workbench:~# cat /etc/locale.conf
 LANG=en_US.UTF-8
-tester@confos:~$ echo LANG=$LANG; locale | head -3; date
+tester@workbench:~$ echo LANG=$LANG; locale | head -3; date
 LANG=en_US.UTF-8
 LANG=en_US.UTF-8
 LC_CTYPE="en_US.UTF-8"
 LC_NUMERIC="en_US.UTF-8"
-Sun Nov 29 04:22:51 AM UTC 2026
-tester@confos:~$ bash -lc 'echo "LANG in a login shell: $LANG"'
+Sun Nov 29 07:52:14 AM CET 2026
+tester@workbench:~$ bash -lc 'echo "LANG in a login shell: $LANG"'
 LANG in a login shell: en_US.UTF-8
+tester@workbench:~$ LANG=C.UTF-8 date
+Sun Nov 29 07:52:14 CET 2026
 ```
 
 Since ConfOS 0.82 the line reaches every session: the SSH server passes the language of the line to every command,
 and the start file of the shells, `/etc/profile`, reads it from `/etc/locale.conf` for every login shell. Services
 get it as well. (In 0.81 the line wrote only `/etc/locale.conf`, and every session had `C.UTF-8`.) A person may still
-choose another language for one command or one session, `LANG=C.UTF-8 date`: that is the person's own action and
-changes nothing on the computer.
+choose another language for one command or one session, as the last command does: that is the person's own action
+and changes nothing on the computer.
 
 ## 3.4 Host name and kernel parameters
 
@@ -545,8 +652,8 @@ changes nothing on the computer.
 Section 3.2 changed the host name by its line; by hand it is refused:
 
 ```
-root@confos:~# hostname workbench; echo "exit $?"
-hostname: cannot set name to ‘workbench’: Operation not permitted
+root@workbench:~# hostname anothername; echo "exit $?"
+hostname: cannot set name to ‘anothername’: Operation not permitted
 exit 1
 ```
 
@@ -567,23 +674,30 @@ from router advertisements, IPv6 is off on every interface without an IPv6 `netw
 an address or a route, root included:
 
 ```
-root@confos:~# ip -br link
+root@workbench:~# ip -br link
 lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP>
 eth0             UP             52:54:00:12:34:56 <BROADCAST,MULTICAST,UP,LOWER_UP>
+sit0@NONE        DOWN           0.0.0.0 <NOARP>
+root@workbench:~# ip -br addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+eth0             UP             10.0.2.15/24
+sit0@NONE        DOWN
 root@workbench:~# ip addr add 10.0.2.99/24 dev eth0; echo "exit $?"
 RTNETLINK answers: Operation not permitted
 exit 2
 ```
 
+(`sit0` is a tunnel interface that the kernel makes by itself; it stays down.)
+
 To change the address, change the line and apply. On a network that gives addresses by DHCP, the line is `network
-IFACE dhcp` (since ConfOS 0.82; section 3.6). (The outputs of this section are those of 0.81; 0.82 does the same.)
+IFACE dhcp` (since ConfOS 0.82; section 3.6).
 
 ## 3.6 Network and Wi-Fi
 
 ### Introduction
 
 This section is written for any computer: the Wi-Fi chip and its firmware are your own, and you find out what they
-are as chapter 10.4 of *Building ConfOS* explains. The examples were performed on ConfOS 0.82 in a virtual machine,
+are as chapter 10.4 of *Building ConfOS* explains. The examples were performed in the virtual machine of this book,
 which has no radio of its own; its kernel was given two simulated radios instead, and the second one played the
 access point of a protected network, so that every step, joining the network included, could be tried. The radio of
 a real computer has not been tried.
@@ -616,18 +730,23 @@ services either. The boot starts them as root under a profile of their own, `con
 (the rights `net_admin` and `net_raw`), they run only files of the image, and they write only below `/run/confos-net`.
 No session, root included, can enter that profile, stop these programs, or write where they write, and a session
 still cannot change an address, a route or an interface. `confos services` lists them with the state `line`, and
-their output is in `/run/confos-net/`.
+their output is in `/run/confos-net/`. Since ConfOS 0.83 a session may see which file such a program runs and its
+SHA-256, as for every other process (`readlink /proc/PID/exe`, `sha256sum /proc/PID/exe`), and so match it with the
+passport of its package; their memory stays closed: no session may read it, attach to them or signal them.
+
+The files of this section are described first and then written, all together, on the other computer ("Bringing the
+files" below); the two applications come after that.
 
 ### The kernel: wireless stack, driver and firmware
 
 The kernel of ConfOS has the wireless stack built in (`CONFIG_CFG80211` and `CONFIG_MAC80211`), but no driver for a
 Wi-Fi chip. A driver, and the firmware file most chips need, enter through a kernel of your own: the recipe of the
 base kernel with your list of options added, beside the declaration, named on the `package linux` line with its
-SHA-256. *Building ConfOS*, chapter 10.4, shows how to find the driver and the firmware of your chip and how to build
-the firmware into the kernel (`CONFIG_EXTRA_FIRMWARE`). `HARDWARE.md` in the ConfOS tree has one worked example, a
-laptop with a Broadcom BCM43602 chip; it is an example, not the rule. For the virtual machine of this section the list
-of options was one line, the kernel's simulated radios, saved as `/data/confos/kernel/my-hardware.config` beside the
-kernel recipe `/data/confos/kernel/linux.recipe` of *Building ConfOS* 10.4 (see the transcript below).
+SHA-256. *Building ConfOS*, chapter 10.4, shows how to find the driver and the firmware of your chip, how to build
+the firmware into the kernel (`CONFIG_EXTRA_FIRMWARE`), and the recipe `kernel/linux.recipe`; `HARDWARE.md` in the
+ConfOS tree has one worked example, a laptop with a Broadcom BCM43602 chip, which is an example, not the rule. For
+the virtual machine of this section the list of options, `kernel/my-hardware.config`, is one line, the kernel's
+simulated radios, and the recipe is the one of *Building ConfOS* 10.4 with the SHA-256 of that list.
 
 ### libnl-3.12.0
 
@@ -641,18 +760,7 @@ settings. wpa_supplicant uses it to control the Wi-Fi chip through the wireless 
 - Licence: LGPL-2.1
 - Needs at build time: bison and flex (both in the base)
 
-The recipe, saved as `/data/confos/wifi/libnl.recipe` with the source beside it:
-
-```
-name: libnl
-version: 3.12.0
-source: libnl-3.12.0.tar.gz fc51ca7196f1a3f5fdf6ffd3864b50f4f9c02333be28be4eeca057e103c0dd18
-needs: bison flex
-build:
-./configure --prefix=/usr --sysconfdir=/etc --disable-static
-make
-make DESTDIR=$DEST install
-```
+Its recipe, `wifi/libnl.recipe`, builds it with `./configure --prefix=/usr --sysconfdir=/etc --disable-static`:
 
 `--sysconfdir=/etc`
 :   The files of settings of the library go to `/etc` of the image, not to `/usr/etc`.
@@ -674,18 +782,7 @@ the address while the computer runs.
 - Licence: BSD
 - Needs at build time: nothing beyond the build set
 
-`/data/confos/wifi/dhcpcd.recipe`:
-
-```
-name: dhcpcd
-version: 10.5.2
-source: dhcpcd-10.5.2.tar.xz 3e476657fdb6eeb38b277da3a48d0ac0113ecce5858ebdcddff2b629faed52b4
-build:
-./configure --prefix=/usr --sysconfdir=/etc --libexecdir=/usr/lib/dhcpcd \
-            --runstatedir=/run/confos-net --dbdir=/run/confos-net/dhcpcd --disable-privsep
-make
-make DESTDIR=$DEST install
-```
+Its recipe, `wifi/dhcpcd.recipe`, gives `./configure` these options besides `--prefix=/usr --sysconfdir=/etc`:
 
 `--libexecdir=/usr/lib/dhcpcd`
 :   The folder for the scripts that dhcpcd runs itself (its hooks), inside the image. One of them writes the name
@@ -701,94 +798,6 @@ make DESTDIR=$DEST install
 Contents: `/usr/sbin/dhcpcd`, its hooks and `/etc/dhcpcd.conf`; every file is listed in
 `/usr/lib/confpkg/dhcpcd.passport`.
 
-### A network that gives addresses by DHCP
-
-The kernel line, the two package lines, and `network eth0 dhcp` instead of the fixed address of the base, applied
-together (the user network of QEMU has a DHCP server):
-
-```
-root@confos:/data/confos# ls kernel wifi
-kernel:
-linux.recipe
-my-hardware.config
-
-wifi:
-ap.conf
-client.conf
-client-ctrl.conf
-dhcpcd-10.5.2.tar.xz
-dhcpcd.recipe
-libnl-3.12.0.tar.gz
-libnl.recipe
-wpa_supplicant-2.12.tar.gz
-wpa_supplicant.config
-wpa_supplicant.recipe
-root@confos:/data/confos# cat kernel/my-hardware.config
-# My computer: options on top of the ConfOS kernel configuration.
-# A virtual machine has no radio: two simulated Wi-Fi radios (wlan0, wlan1) stand in for a real chip.
-CONFIG_MAC80211_HWSIM=y
-root@confos:/data/confos# sed -i "s|^package linux 7.1.8\$|package linux 7.1.8 kernel/linux.recipe $(sha256sum kernel/linux.recipe | cut -d' ' -f1)|" base.conf
-root@confos:/data/confos# sed -i 's|^network auto 10.0.2.15/24 10.0.2.2$|network eth0 dhcp|' base.conf
-root@confos:/data/confos# grep -n '^package linux \|^network' base.conf
-66:package linux 7.1.8 kernel/linux.recipe 3e2fa0a254c9544966d3fc19cc890574208a5013d7ef52aadfdbd6c3ae5a07bb
-72:network eth0 dhcp
-root@confos:/data/confos# echo "package libnl 3.12.0 wifi/libnl.recipe $(sha256sum wifi/libnl.recipe | cut -d" " -f1)" >> declaration.conf
-root@confos:/data/confos# echo "package dhcpcd 10.5.2 wifi/dhcpcd.recipe $(sha256sum wifi/dhcpcd.recipe | cut -d" " -f1)" >> declaration.conf
-root@confos:/data/confos# tail -2 declaration.conf; confos check
-package libnl 3.12.0 wifi/libnl.recipe 6f2870b9806fc6fcdc71c1d42f21c5b871fba6f31386b7fb6432ab48d1f84da0
-package dhcpcd 10.5.2 wifi/dhcpcd.recipe 294632b1731e7a4a6753831c29afc51962b2066431e1d1fda3715b3be963e6c4
-OK f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74 77 lines
-root@confos:/data/confos# confos apply
-installed confos-boot-0.82
-installed libnl-3.12.0
-installed dhcpcd-10.5.2
-SELECTED f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74; restarting; after the restart `confos status` prints APPLIED f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74
-(serial console of the restart)
-CONFOS READY f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74
-root@confos:~# grep -E 'CONFIG_MAC80211_HWSIM=|CONFIG_CFG80211=' /boot/config-*
-CONFIG_CFG80211=y
-CONFIG_MAC80211_HWSIM=y
-root@confos:~# ip -br link
-lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP>
-eth0             UP             52:54:00:12:34:56 <BROADCAST,MULTICAST,UP,LOWER_UP>
-wlan0            DOWN           02:00:00:00:00:00 <BROADCAST,MULTICAST>
-wlan1            DOWN           02:00:00:00:01:00 <BROADCAST,MULTICAST>
-hwsim0           DOWN           12:00:00:00:00:00 <BROADCAST,MULTICAST>
-sit0@NONE        DOWN           0.0.0.0 <NOARP>
-root@confos:~# confos services
-dhcp-eth0 line 167 /usr/sbin/dhcpcd -B -4 eth0
-root@confos:~# ip -4 -br addr show eth0; ip route
-eth0             UP             10.0.2.15/24
-default via 10.0.2.2 dev eth0 proto dhcp src 10.0.2.15 metric 1002
-10.0.2.0/24 dev eth0 proto dhcp scope link src 10.0.2.15 metric 1002
-root@confos:~# ls -l /etc/resolv.conf; cat /etc/resolv.conf
-lrwxrwxrwx 1 root root 27 Jan  1  2026 /etc/resolv.conf -> /run/confos-net/resolv.conf
-# Generated by dhcpcd from eth0.dhcp
-# /etc/resolv.conf.head can replace this line
-nameserver 10.0.2.3
-# /etc/resolv.conf.tail can replace this line
-root@confos:~# cat /run/confos-net/dhcp-eth0.log
-dhcpcd-10.5.2 starting
-eth0: waiting for carrier
-eth0: carrier acquired
-DUID 00:01:00:01:32:9e:67:16:52:54:00:12:34:56
-eth0: IAID 00:12:34:56
-eth0: soliciting a DHCP lease
-eth0: offered 10.0.2.15 from 10.0.2.2
-eth0: probing address 10.0.2.15/24
-eth0: leased 10.0.2.15 for 86400 seconds
-eth0: adding route to 10.0.2.0/24
-eth0: adding default route via 10.0.2.2
-root@confos:~# cat /proc/$(pgrep -x dhcpcd)/attr/current
-confos-net (enforce)
-```
-
-The application built the kernel, libnl and dhcpcd inside the computer (about seven minutes with 4 processors). The
-interfaces of the two simulated radios, `wlan0` and `wlan1`, are there; `eth0` got its address, its route and its
-name server from the network, the DHCP client runs under `confos-net`, and the SSH connection of the examples came in
-through that address. On your own computer the interface of your chip appears in the same way, under the name the
-kernel gives it.
-
 ### wpa_supplicant-2.12
 
 wpa_supplicant joins a Wi-Fi network: it finds the network, proves that it knows the key (WPA2 or WPA3), and keeps
@@ -801,32 +810,7 @@ the connection. It reads the networks it may join from one configuration file, t
 - Needs at build time: libnl (above) and openssl (in the base)
 
 The build options of wpa_supplicant are a file of their own, `.config`. Here it is a second source of the recipe,
-`/data/confos/wifi/wpa_supplicant.config`, pinned by its SHA-256 like the source:
-
-```
-CONFIG_DRIVER_NL80211=y
-CONFIG_LIBNL32=y
-CONFIG_TLS=openssl
-CONFIG_SAE=y
-CONFIG_BACKEND=file
-CONFIG_AP=y
-```
-
-`/data/confos/wifi/wpa_supplicant.recipe`:
-
-```
-name: wpa_supplicant
-version: 2.12
-source: wpa_supplicant-2.12.tar.gz 08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6
-source: wpa_supplicant.config a50199b713d9ae45731136fd991d42075dbf017011a9651cf9dd0e5b5494b53f
-needs: libnl openssl
-build:
-cd wpa_supplicant
-cp $SOURCES/wpa_supplicant.config .config
-make BINDIR=/usr/sbin LIBDIR=/usr/lib
-install -Dm755 wpa_supplicant $DEST/usr/sbin/wpa_supplicant
-install -Dm755 wpa_passphrase $DEST/usr/bin/wpa_passphrase
-```
+`wifi/wpa_supplicant.config`, pinned by its SHA-256 like the source, and the recipe copies it into place:
 
 `CONFIG_DRIVER_NL80211=y`, `CONFIG_LIBNL32=y`
 :   Talk to the chip through the kernel's wireless stack, with libnl 3.
@@ -850,66 +834,281 @@ it runs, and the control program `wpa_cli` is not installed: only the program an
 The line of wpa_supplicant needs a second application. A recipe's `needs:` must be installed on the running system
 when the recipe is built, and libnl, a package of your own, is installed only by the application that brings it.
 Applied in the same application as libnl, the build of wpa_supplicant stops (`needed packages not installed: libnl`)
-and nothing changes. So it comes after the restart above.
+and nothing changes. So it comes in the second application below.
 
-### The saved networks, and joining
+### The saved networks
 
-A saved network is a setting, so it is a line. `wpa_passphrase` (once installed) prints a network block for a name
-and a passphrase, with the key derived from it. The file of the example, its version with a control interface, which
-is refused, the access point played by the second radio, and the lines:
+A saved network is a setting, so it is a line. The example has three files: `wifi/client.conf`, the network that
+`wlan0` joins; `wifi/client-ctrl.conf`, the same with a control interface, which the `wifi` line refuses; and
+`wifi/ap.conf`, the access point that the second simulated radio, `wlan1`, plays. On your own computer you write only
+the first, for your own network; `wpa_passphrase NAME PASSPHRASE` (once wpa_supplicant is installed) prints a network
+block with the key derived from the passphrase, which may stand in it instead of the passphrase.
+
+### Bringing the files
+
+On the other computer, in the folder of section 2.2 (the progress tables of `curl` are switched off with `-sS`):
 
 ```
-root@confos:/data/confos# cat wifi/client.conf
-network={
-	ssid="confos-test"
-	key_mgmt=WPA-PSK
-	psk="a test passphrase"
-}
-root@confos:/data/confos# cat wifi/client-ctrl.conf
-ctrl_interface=/run/confos-net/wpa
-network={
-	ssid="confos-test"
-	psk="a test passphrase"
-}
-root@confos:/data/confos# cp declaration.conf try.conf; echo "wifi wlan0 wifi/client-ctrl.conf $(sha256sum wifi/client-ctrl.conf | cut -d" " -f1)" >> try.conf
-root@confos:/data/confos# confos check try.conf; echo "exit $?"; rm try.conf
-confos: try.conf:9: wifi wlan0: wifi/client-ctrl.conf line 1: 'ctrl_interface' is refused (a control interface, a rewrite of the file, or code named by the file)
+$ mkdir -p kernel wifi
+$ cat > kernel/my-hardware.config << 'EOF'
+> # My computer: options on top of the ConfOS kernel configuration.
+> # A virtual machine has no radio: two simulated Wi-Fi radios (wlan0, wlan1) stand in for a real chip.
+> CONFIG_MAC80211_HWSIM=y
+> EOF
+$ sha256sum kernel/my-hardware.config
+013babf61398be7c7c6446b588cc1767f74d903552a0d2a540e1c5480602ca91  kernel/my-hardware.config
+$ cat > kernel/linux.recipe << 'EOF'
+> name: linux
+> version: 7.1.8
+> source: linux-7.1.8.tar.xz ff01dcb449279d5b4cfccdb01fee639cf5ff1803f1749a77844dd33915422c49
+> source: files/linux adbc635945c2b7f12e9b00b4e65bfd4277650fccfbc67d9f83ac36aa02c62fa0
+> source: my-hardware.config 013babf61398be7c7c6446b588cc1767f74d903552a0d2a540e1c5480602ca91
+> needs: bc flex bison elfutils openssl perl
+> option: strip=no
+> build:
+> make mrproper
+> make defconfig
+> scripts/kconfig/merge_config.sh -m .config $SOURCES/linux/confos.config $SOURCES/my-hardware.config
+> make olddefconfig
+> # every requested line must have survived the resolution of dependencies
+> cat $SOURCES/linux/confos.config $SOURCES/my-hardware.config | grep -v '^#' | grep . | while read -r line; do
+>   case $line in
+>     *=n) grep -qx "# ${line%=n} is not set" .config || ! grep -q "^${line%=n}=" .config ;;
+>     *) grep -qx "$line" .config ;;
+>   esac || { echo "kernel option not in effect: $line"; exit 1; }
+> done
+> make KBUILD_BUILD_TIMESTAMP="2026-01-01 00:00:00 UTC" KBUILD_BUILD_USER=confos KBUILD_BUILD_HOST=confos bzImage
+> release=$(make -s kernelrelease)
+> install -Dm644 arch/x86/boot/bzImage $DEST/boot/vmlinuz-$release
+> install -Dm644 .config $DEST/boot/config-$release
+> echo $release > $DEST/boot/kernel-release
+> EOF
+$ curl -fsSL -o wifi/libnl-3.12.0.tar.gz https://github.com/thom311/libnl/releases/download/libnl3_12_0/libnl-3.12.0.tar.gz
+$ curl -fsSL -o wifi/dhcpcd-10.5.2.tar.xz https://github.com/NetworkConfiguration/dhcpcd/releases/download/v10.5.2/dhcpcd-10.5.2.tar.xz
+$ curl -fsSL -o wifi/wpa_supplicant-2.12.tar.gz https://w1.fi/releases/wpa_supplicant-2.12.tar.gz
+$ sha256sum wifi/libnl-3.12.0.tar.gz wifi/dhcpcd-10.5.2.tar.xz wifi/wpa_supplicant-2.12.tar.gz
+fc51ca7196f1a3f5fdf6ffd3864b50f4f9c02333be28be4eeca057e103c0dd18  wifi/libnl-3.12.0.tar.gz
+3e476657fdb6eeb38b277da3a48d0ac0113ecce5858ebdcddff2b629faed52b4  wifi/dhcpcd-10.5.2.tar.xz
+08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6  wifi/wpa_supplicant-2.12.tar.gz
+$ cat > wifi/libnl.recipe << 'EOF'
+> name: libnl
+> version: 3.12.0
+> source: libnl-3.12.0.tar.gz fc51ca7196f1a3f5fdf6ffd3864b50f4f9c02333be28be4eeca057e103c0dd18
+> needs: bison flex
+> build:
+> ./configure --prefix=/usr --sysconfdir=/etc --disable-static
+> make
+> make DESTDIR=$DEST install
+> EOF
+$ cat > wifi/dhcpcd.recipe << 'EOF'
+> name: dhcpcd
+> version: 10.5.2
+> source: dhcpcd-10.5.2.tar.xz 3e476657fdb6eeb38b277da3a48d0ac0113ecce5858ebdcddff2b629faed52b4
+> build:
+> ./configure --prefix=/usr --sysconfdir=/etc --libexecdir=/usr/lib/dhcpcd \
+>             --runstatedir=/run/confos-net --dbdir=/run/confos-net/dhcpcd --disable-privsep
+> make
+> make DESTDIR=$DEST install
+> EOF
+$ cat > wifi/wpa_supplicant.config << 'EOF'
+> CONFIG_DRIVER_NL80211=y
+> CONFIG_LIBNL32=y
+> CONFIG_TLS=openssl
+> CONFIG_SAE=y
+> CONFIG_BACKEND=file
+> CONFIG_AP=y
+> EOF
+$ sha256sum wifi/wpa_supplicant.config
+a50199b713d9ae45731136fd991d42075dbf017011a9651cf9dd0e5b5494b53f  wifi/wpa_supplicant.config
+$ cat > wifi/wpa_supplicant.recipe << 'EOF'
+> name: wpa_supplicant
+> version: 2.12
+> source: wpa_supplicant-2.12.tar.gz 08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6
+> source: wpa_supplicant.config a50199b713d9ae45731136fd991d42075dbf017011a9651cf9dd0e5b5494b53f
+> needs: libnl openssl
+> build:
+> cd wpa_supplicant
+> cp $SOURCES/wpa_supplicant.config .config
+> make BINDIR=/usr/sbin LIBDIR=/usr/lib
+> install -Dm755 wpa_supplicant $DEST/usr/sbin/wpa_supplicant
+> install -Dm755 wpa_passphrase $DEST/usr/bin/wpa_passphrase
+> EOF
+$ cat > wifi/client.conf << 'EOF'
+> network={
+>     ssid="confos-test"
+>     key_mgmt=WPA-PSK
+>     psk="a test passphrase"
+> }
+> EOF
+$ cat > wifi/client-ctrl.conf << 'EOF'
+> ctrl_interface=/run/confos-net/wpa
+> network={
+>     ssid="confos-test"
+>     psk="a test passphrase"
+> }
+> EOF
+$ cat > wifi/ap.conf << 'EOF'
+> network={
+>     ssid="confos-test"
+>     mode=2
+>     frequency=2412
+>     key_mgmt=WPA-PSK
+>     proto=RSN
+>     pairwise=CCMP
+>     group=CCMP
+>     psk="a test passphrase"
+> }
+> EOF
+$ tar -c kernel wifi | ssh root@confos 'tar -x --no-same-owner -C /data/confos'
+tar: wifi/client-ctrl.conf: time stamp 2026-11-29 07:52:18 is 0.072645697 s in the future
+tar: wifi/wpa_supplicant.recipe: time stamp 2026-11-29 07:52:18 is 0.060694621 s in the future
+tar: wifi/ap.conf: time stamp 2026-11-29 07:52:18 is 0.060630561 s in the future
+tar: wifi/dhcpcd.recipe: time stamp 2026-11-29 07:52:18 is 0.060611365 s in the future
+tar: wifi/client.conf: time stamp 2026-11-29 07:52:18 is 0.060596938 s in the future
+tar: wifi/libnl.recipe: time stamp 2026-11-29 07:52:18 is 0.060584124 s in the future
+tar: wifi/wpa_supplicant-2.12.tar.gz: time stamp 2026-11-29 07:52:18 is 0.026003282 s in the future
+tar: wifi/wpa_supplicant.config: time stamp 2026-11-29 07:52:18 is 0.025932689 s in the future
+tar: wifi: time stamp 2026-11-29 07:52:18 is 0.025919715 s in the future
+```
+
+The checksums that `sha256sum` prints must be those of the recipes: the three sources as above, and the two files
+you wrote, `my-hardware.config` and `wpa_supplicant.config`, as named on the `source:` lines of `linux.recipe` and
+`wpa_supplicant.recipe`. A file you write differently (another list of options for your own chip) has another
+checksum: write that one into the `source:` line.
+
+### A network that gives addresses by DHCP
+
+The kernel line, the two package lines, and `network eth0 dhcp` instead of the fixed address of the base, applied
+together (the user network of QEMU has a DHCP server):
+
+```
+root@workbench:~# cd /data/confos
+root@workbench:/data/confos# ls kernel wifi
+kernel:
+linux.recipe
+my-hardware.config
+
+wifi:
+ap.conf
+client.conf
+client-ctrl.conf
+dhcpcd-10.5.2.tar.xz
+dhcpcd.recipe
+libnl-3.12.0.tar.gz
+libnl.recipe
+wpa_supplicant-2.12.tar.gz
+wpa_supplicant.config
+wpa_supplicant.recipe
+root@workbench:/data/confos# sed -i "s|^package linux 7.1.8\$|package linux 7.1.8 kernel/linux.recipe $(sha256sum kernel/linux.recipe | cut -d' ' -f1)|" declaration.conf
+root@workbench:/data/confos# sed -i 's|^network auto 10.0.2.15/24 10.0.2.2$|network eth0 dhcp|' declaration.conf
+root@workbench:/data/confos# grep -n '^package linux \|^network' declaration.conf
+66:package linux 7.1.8 kernel/linux.recipe 3e2fa0a254c9544966d3fc19cc890574208a5013d7ef52aadfdbd6c3ae5a07bb
+72:network eth0 dhcp
+root@workbench:/data/confos# echo "package libnl 3.12.0 wifi/libnl.recipe $(sha256sum wifi/libnl.recipe | cut -d" " -f1)" >> declaration.conf
+root@workbench:/data/confos# echo "package dhcpcd 10.5.2 wifi/dhcpcd.recipe $(sha256sum wifi/dhcpcd.recipe | cut -d" " -f1)" >> declaration.conf
+root@workbench:/data/confos# tail -2 declaration.conf
+package libnl 3.12.0 wifi/libnl.recipe 6f2870b9806fc6fcdc71c1d42f21c5b871fba6f31386b7fb6432ab48d1f84da0
+package dhcpcd 10.5.2 wifi/dhcpcd.recipe 294632b1731e7a4a6753831c29afc51962b2066431e1d1fda3715b3be963e6c4
+root@workbench:/data/confos# confos check
+OK 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2 79 lines
+$ confos_apply
+APPLYING 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2
+building linux 7.1.8 from /data/confos/work/recipes/linux/linux.recipe
+building libnl 3.12.0 from /data/confos/work/recipes/libnl/libnl.recipe
+building dhcpcd 10.5.2 from /data/confos/work/recipes/dhcpcd/dhcpcd.recipe
+SELECTED 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2; restarting; after the restart `confos status` prints APPLIED 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2
+APPLIED 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2
+```
+
+The application built the kernel, libnl and dhcpcd inside the computer (7 minutes 29 seconds from `confos_apply` to its last line with 4 processors). After the
+restart:
+
+```
+root@workbench:~# grep -E 'CONFIG_MAC80211_HWSIM=|CONFIG_CFG80211=' /boot/config-*
+CONFIG_CFG80211=y
+CONFIG_MAC80211_HWSIM=y
+root@workbench:~# ip -br link
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP>
+eth0             UP             52:54:00:12:34:56 <BROADCAST,MULTICAST,UP,LOWER_UP>
+wlan0            DOWN           02:00:00:00:00:00 <BROADCAST,MULTICAST>
+wlan1            DOWN           02:00:00:00:01:00 <BROADCAST,MULTICAST>
+hwsim0           DOWN           12:00:00:00:00:00 <BROADCAST,MULTICAST>
+sit0@NONE        DOWN           0.0.0.0 <NOARP>
+root@workbench:~# confos services
+dhcp-eth0 line 176 /usr/sbin/dhcpcd -B -4 eth0
+root@workbench:~# ip -4 -br addr show eth0; ip route
+eth0             UP             10.0.2.15/24
+default via 10.0.2.2 dev eth0 proto dhcp src 10.0.2.15 metric 1002
+10.0.2.0/24 dev eth0 proto dhcp scope link src 10.0.2.15 metric 1002
+root@workbench:~# ls -l /etc/resolv.conf; cat /etc/resolv.conf
+lrwxrwxrwx 1 root root 27 Jan  1  2026 /etc/resolv.conf -> /run/confos-net/resolv.conf
+# Generated by dhcpcd from eth0.dhcp
+# /etc/resolv.conf.head can replace this line
+nameserver 10.0.2.3
+# /etc/resolv.conf.tail can replace this line
+root@workbench:~# cat /run/confos-net/dhcp-eth0.log
+dhcpcd-10.5.2 starting
+eth0: waiting for carrier
+eth0: carrier acquired
+DUID 00:01:00:01:32:9e:89:d8:52:54:00:12:34:56
+eth0: IAID 00:12:34:56
+eth0: soliciting a DHCP lease
+eth0: offered 10.0.2.15 from 10.0.2.2
+eth0: probing address 10.0.2.15/24
+eth0: leased 10.0.2.15 for 86400 seconds
+eth0: adding route to 10.0.2.0/24
+eth0: adding default route via 10.0.2.2
+root@workbench:~# cat /proc/$(pgrep -x dhcpcd)/attr/current
+confos-net (enforce)
+```
+
+The interfaces of the two simulated radios, `wlan0` and `wlan1`, are there; `eth0` got its address, its route and
+its name server from the network, the DHCP client runs under `confos-net`, and the SSH connections of the examples
+come in through that address. On your own computer the interface of your chip appears in the same way, under the
+name the kernel gives it.
+
+### Joining the network
+
+The `wifi` line refuses a file with a control interface; then the line of wpa_supplicant, the client on `wlan0`, the
+access point on `wlan1`, and a fixed address on each of the two radios:
+
+```
+root@workbench:~# cd /data/confos
+root@workbench:/data/confos# cp declaration.conf try.conf
+root@workbench:/data/confos# echo "wifi wlan0 wifi/client-ctrl.conf $(sha256sum wifi/client-ctrl.conf | cut -d" " -f1)" >> try.conf
+root@workbench:/data/confos# confos check try.conf; echo "exit $?"
+confos: try.conf:82: wifi wlan0: wifi/client-ctrl.conf line 1: 'ctrl_interface' is refused (a control interface, a rewrite of the file, or code named by the file)
 exit 1
-root@confos:/data/confos# cat wifi/ap.conf
-network={
-	ssid="confos-test"
-	mode=2
-	frequency=2412
-	key_mgmt=WPA-PSK
-	proto=RSN
-	pairwise=CCMP
-	group=CCMP
-	psk="a test passphrase"
-}
-root@confos:/data/confos# echo "package wpa_supplicant 2.12 wifi/wpa_supplicant.recipe $(sha256sum wifi/wpa_supplicant.recipe | cut -d" " -f1)" >> declaration.conf
-root@confos:/data/confos# echo "wifi wlan0 wifi/client.conf $(sha256sum wifi/client.conf | cut -d" " -f1)" >> declaration.conf
-root@confos:/data/confos# echo "network wlan0 192.168.77.2/24" >> declaration.conf
-root@confos:/data/confos# echo "wifi wlan1 wifi/ap.conf $(sha256sum wifi/ap.conf | cut -d" " -f1)" >> declaration.conf
-root@confos:/data/confos# echo "network wlan1 192.168.77.1/24" >> declaration.conf
-root@confos:/data/confos# tail -5 declaration.conf; confos check
+root@workbench:/data/confos# rm try.conf
+root@workbench:/data/confos# echo "package wpa_supplicant 2.12 wifi/wpa_supplicant.recipe $(sha256sum wifi/wpa_supplicant.recipe | cut -d" " -f1)" >> declaration.conf
+root@workbench:/data/confos# echo "wifi wlan0 wifi/client.conf $(sha256sum wifi/client.conf | cut -d" " -f1)" >> declaration.conf
+root@workbench:/data/confos# echo "network wlan0 192.168.77.2/24" >> declaration.conf
+root@workbench:/data/confos# echo "wifi wlan1 wifi/ap.conf $(sha256sum wifi/ap.conf | cut -d" " -f1)" >> declaration.conf
+root@workbench:/data/confos# echo "network wlan1 192.168.77.1/24" >> declaration.conf
+root@workbench:/data/confos# tail -5 declaration.conf
 package wpa_supplicant 2.12 wifi/wpa_supplicant.recipe 8cbc17a58679e19df0f89d9ae02906ba16b4dd6cd7880d5e043a791e4a27fec3
-wifi wlan0 wifi/client.conf d2acdb2ddb6faab40c1335cabb9530eb6afc2e43c03badddbe14d8bd6858518a
+wifi wlan0 wifi/client.conf baf3ce5ce2cb03deff5ff38f276ce6f8f2a347545b3e3deef6b1fe64053a9494
 network wlan0 192.168.77.2/24
-wifi wlan1 wifi/ap.conf d3e806566db7b491997686c5bbea082676884b7382571df327dbb1fdf2246a57
+wifi wlan1 wifi/ap.conf 4a6ba29a5b63fe31c89375948e37a5258b3bc82d4de70094e4f3bab0d2ab4582
 network wlan1 192.168.77.1/24
-OK 10dcb855a3874ed28bf407912e6dad8685feeeb6c363202f7a867e1ef92b33de 82 lines
-root@confos:/data/confos# confos apply
-installed dhcpcd-10.5.2
-installed wpa_supplicant-2.12
-SELECTED 10dcb855a3874ed28bf407912e6dad8685feeeb6c363202f7a867e1ef92b33de; restarting; after the restart `confos status` prints APPLIED 10dcb855a3874ed28bf407912e6dad8685feeeb6c363202f7a867e1ef92b33de
-(serial console of the restart)
-CONFOS READY 10dcb855a3874ed28bf407912e6dad8685feeeb6c363202f7a867e1ef92b33de
-CONFOS BOOT DONE 0.82
-root@confos:~# confos services
-dhcp-eth0 line 169 /usr/sbin/dhcpcd -B -4 eth0
-wifi-wlan0 line 170 /usr/sbin/wpa_supplicant -i wlan0 -c /etc/confos/wifi/wlan0.conf -D nl80211
-wifi-wlan1 line 172 /usr/sbin/wpa_supplicant -i wlan1 -c /etc/confos/wifi/wlan1.conf -D nl80211
-root@confos:~# cat /run/confos-net/wifi-wlan0.log
+root@workbench:/data/confos# confos check
+OK b0fbed26f0f019a0e69b67926e577897dd80a4a0a52dd3e5320e05d9750b90c8 84 lines
+$ confos_apply
+APPLYING b0fbed26f0f019a0e69b67926e577897dd80a4a0a52dd3e5320e05d9750b90c8
+building wpa_supplicant 2.12 from /data/confos/work/recipes/wpa_supplicant/wpa_supplicant.recipe
+SELECTED b0fbed26f0f019a0e69b67926e577897dd80a4a0a52dd3e5320e05d9750b90c8; restarting; after the restart `confos status` prints APPLIED b0fbed26f0f019a0e69b67926e577897dd80a4a0a52dd3e5320e05d9750b90c8
+APPLIED b0fbed26f0f019a0e69b67926e577897dd80a4a0a52dd3e5320e05d9750b90c8
+```
+
+After the restart:
+
+```
+root@workbench:~# confos services
+dhcp-eth0 line 182 /usr/sbin/dhcpcd -B -4 eth0
+wifi-wlan0 line 183 /usr/sbin/wpa_supplicant -i wlan0 -c /etc/confos/wifi/wlan0.conf -D nl80211
+wifi-wlan1 line 186 /usr/sbin/wpa_supplicant -i wlan1 -c /etc/confos/wifi/wlan1.conf -D nl80211
+root@workbench:~# until grep -q CTRL-EVENT-CONNECTED /run/confos-net/wifi-wlan0.log; do sleep 1; done
+root@workbench:~# cat /run/confos-net/wifi-wlan0.log
 Successfully initialized wpa_supplicant
 wlan0: SME: Trying to authenticate with 02:00:00:00:01:00 (SSID='confos-test' freq=2412 MHz)
 wlan0: Trying to associate with 02:00:00:00:01:00 (SSID='confos-test' freq=2412 MHz)
@@ -917,42 +1116,51 @@ wlan0: Associated with 02:00:00:00:01:00
 wlan0: CTRL-EVENT-SUBNET-STATUS-UPDATE status=0
 wlan0: WPA: Key negotiation completed with 02:00:00:00:01:00 [PTK=CCMP GTK=CCMP]
 wlan0: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:01:00 completed [id=0 id_str=]
-root@confos:~# cat /run/confos-net/wifi-wlan1.log
+root@workbench:~# cat /run/confos-net/wifi-wlan1.log
 Successfully initialized wpa_supplicant
 wlan1: interface state UNINITIALIZED->ENABLED
 wlan1: AP-ENABLED
 wlan1: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:01:00 completed [id=0 id_str=]
 wlan1: AP-STA-CONNECTED 02:00:00:00:00:00
 wlan1: EAPOL-4WAY-HS-COMPLETED 02:00:00:00:00:00
-root@confos:~# ip -br addr show wlan0
+root@workbench:~# ip -br addr show wlan0
 wlan0            UP             192.168.77.2/24
-root@confos:~# ls -l /etc/confos/wifi/
+root@workbench:~# ls -l /etc/confos/wifi/
 total 1
--rw------- 1 root root  75 Jan  1  2026 wlan0.conf
--rw------- 1 root root 137 Jan  1  2026 wlan1.conf
-root@confos:~# cat /proc/$(pgrep -f '^/usr/sbin/wpa_supplicant -i wlan0')/attr/current
+-rw------- 1 root root  84 Jan  1  2026 wlan0.conf
+-rw------- 1 root root 161 Jan  1  2026 wlan1.conf
+root@workbench:~# cat /proc/$(pgrep -f '^/usr/sbin/wpa_supplicant -i wlan0')/attr/current
 confos-net (enforce)
-root@confos:~# ip link set wlan0 down; echo "exit $?"
+root@workbench:~# readlink /proc/$(pgrep -f '^/usr/sbin/wpa_supplicant -i wlan0')/exe
+/usr/sbin/wpa_supplicant
+root@workbench:~# sha256sum /proc/$(pgrep -f '^/usr/sbin/wpa_supplicant -i wlan0')/exe
+91e2838bab9af39a874d48837d973058390c61891db9b5e2bb971f3e26e2bb36  /proc/183/exe
+root@workbench:~# grep usr/sbin/wpa_supplicant /usr/lib/confpkg/wpa_supplicant.passport
+file usr/sbin/wpa_supplicant 0755 0:0 1478104 91e2838bab9af39a874d48837d973058390c61891db9b5e2bb971f3e26e2bb36
+root@workbench:~# head -c 1 /proc/$(pgrep -f '^/usr/sbin/wpa_supplicant -i wlan0')/mem; echo "exit $?"
+head: cannot open '/proc/183/mem' for reading: Permission denied
+exit 1
+root@workbench:~# ip link set wlan0 down; echo "exit $?"
 RTNETLINK answers: Operation not permitted
 exit 2
-root@confos:~# kill $(pgrep -f '^/usr/sbin/wpa_supplicant -i wlan0'); echo "exit $?"
-bash: line 1: kill: (170) - Permission denied
+root@workbench:~# kill $(pgrep -f '^/usr/sbin/wpa_supplicant -i wlan0'); echo "exit $?"
+bash: line 27: kill: (183) - Permission denied
 exit 1
-root@confos:~# echo "network={}" >> /etc/confos/wifi/wlan0.conf; echo "exit $?"
-bash: line 1: /etc/confos/wifi/wlan0.conf: Read-only file system
+root@workbench:~# echo "network={}" >> /etc/confos/wifi/wlan0.conf; echo "exit $?"
+bash: line 29: /etc/confos/wifi/wlan0.conf: Read-only file system
 exit 1
-root@confos:~# echo "nameserver 192.0.2.1" > /etc/resolv.conf; echo "exit $?"
-bash: line 1: /etc/resolv.conf: Permission denied
+root@workbench:~# echo "nameserver 192.0.2.1" > /etc/resolv.conf; echo "exit $?"
+bash: line 31: /etc/resolv.conf: Permission denied
 exit 1
-root@confos:~# ls /run/confos-net/
+root@workbench:~# ls /run/confos-net/
 dhcpcd
 dhcp-eth0.log
 resolv.conf
 wifi-wlan0.log
 wifi-wlan1.log
-tester@confos:~$ cat /etc/confos/wifi/wlan0.conf
+tester@workbench:~$ cat /etc/confos/wifi/wlan0.conf
 cat: /etc/confos/wifi/wlan0.conf: Permission denied
-tester@confos:~$ wpa_passphrase example-network "example passphrase"
+tester@workbench:~$ wpa_passphrase example-network "example passphrase"
 network={
 	ssid="example-network"
 	#psk="example passphrase"
@@ -960,8 +1168,16 @@ network={
 }
 ```
 
+The join takes some seconds after the start. In a check of this text, on 0.83, the first session after the restart
+began 10 seconds after the start of the kernel: the log of `wlan0` then held only its first line and `wlan0` was
+`DOWN`. The kernel reported `wlan0: associated` on the serial console 14 seconds after the start, and from then on
+the logs and `UP` were as shown. The `until` line waits for that: it ends when the client has written
+`CTRL-EVENT-CONNECTED`. `wpa_passphrase` indents the lines of its block with a tab (the PDF of this book shows the
+tab as spaces).
+
 The client on `wlan0` found the network, proved its key and completed the WPA2 handshake with the access point on
-`wlan1`; both programs, and the DHCP client, run under `confos-net`. The saved network is in the image, readable only
+`wlan1`; a session sees which file each of these programs runs and its checksum, the same as in the passport of
+wpa_supplicant, but cannot read their memory; both programs, and the DHCP client, run under `confos-net`. The saved network is in the image, readable only
 by root and writable by nobody; root in a session can neither take the interface down, nor stop the program, nor
 change the saved network or the name servers. To add, change or remove a network, change the file, write its new
 SHA-256 into the line, and apply.
@@ -977,28 +1193,31 @@ network wlan0 dhcp
 ### Removing the Wi-Fi lines
 
 ```
-root@confos:/data/confos# sed -i '/^wifi /d; /^network wlan/d; /^package wpa_supplicant /d' declaration.conf
-root@confos:/data/confos# confos apply
-SELECTED f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74; restarting; after the restart `confos status` prints APPLIED f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74
-(serial console of the restart)
-CONFOS READY f7e135feb901a94ac7b8c2af103379aebe33edd2db3821af1bc8615754f44e74
-CONFOS BOOT DONE 0.82
-root@confos:~# confos services
-dhcp-eth0 line 164 /usr/sbin/dhcpcd -B -4 eth0
-root@confos:~# ls /etc/confos/wifi; command -v wpa_supplicant || echo "no wpa_supplicant"
+root@workbench:~# cd /data/confos
+root@workbench:/data/confos# sed -i '/^wifi /d; /^network wlan/d; /^package wpa_supplicant /d' declaration.conf
+root@workbench:/data/confos# confos check
+OK 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2 79 lines
+$ confos_apply
+APPLYING 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2
+SELECTED 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2; restarting; after the restart `confos status` prints APPLIED 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2
+APPLIED 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2
+root@workbench:~# confos services
+dhcp-eth0 line 180 /usr/sbin/dhcpcd -B -4 eth0
+root@workbench:~# ls /etc/confos/wifi; command -v wpa_supplicant || echo "no wpa_supplicant"
 ls: cannot access '/etc/confos/wifi': No such file or directory
 no wpa_supplicant
 ```
 
-The programs, the saved networks and the package of wpa_supplicant left the computer with their lines; the DHCP
-client of `eth0` stays, because its line stays.
+The programs, the saved networks and the package of wpa_supplicant left the computer with their lines. The kernel of
+your own, libnl, the DHCP client of `eth0` and its line stay, because their lines stay; the rest of this book runs
+with them.
 
 ## 3.7 Bluetooth (waiting for a change of ConfOS)
 
 Bluetooth needs the same kind of preparation: the driver and often a firmware file in your own kernel, and in user
-space the BlueZ programs, which need D-Bus and GLib. A pairing is a setting, so it would be a line. ConfOS 0.82 has
+space the BlueZ programs, which need D-Bus and GLib. A pairing is a setting, so it would be a line. ConfOS 0.83 has
 none of these programs and no line for pairings, and the programs would need a right of their own, as the programs of
-Wi-Fi have under `confos-net`. This section will describe it when a release brings it.
+Wi-Fi have one. This section will describe it when a release brings it.
 
 ## 3.8 Services and the packet filter
 
@@ -1012,20 +1231,28 @@ Wi-Fi have under `confos-net`. This section will describe it when a release brin
 A service that only waits, and a rule that drops the telnet port:
 
 ```
+root@workbench:~# cd /data/confos
 root@workbench:/data/confos# echo "service ticker enabled /usr/bin/sleep infinity" >> declaration.conf
 root@workbench:/data/confos# echo "rule no-telnet 'add rule inet confos input tcp dport 23 drop'" >> declaration.conf
+root@workbench:/data/confos# confos check
+OK b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f 81 lines
+$ confos_apply
+APPLYING b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f
+SELECTED b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f; restarting; after the restart `confos status` prints APPLIED b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f
+APPLIED b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f
 ```
 
-After the application:
+After the restart:
 
 ```
 root@workbench:~# confos services
-ticker enabled 185 /usr/bin/sleep infinity
+ticker enabled 178 /usr/bin/sleep infinity
+dhcp-eth0 line 179 /usr/sbin/dhcpcd -B -4 eth0
 root@workbench:~# cat /proc/$(pgrep -x sleep)/attr/current
 confos-session (enforce)
 root@workbench:~# ls -l /var/log/confos/
 total 0
--rw-r--r-- 1 root root 0 Nov 29 01:58 ticker.log
+-rw-r--r-- 1 root root 0 Nov 29 08:02 ticker.log
 root@workbench:~# confos rules | grep -B2 -A3 'dport 23'
 	chain input {
 		type filter hook input priority filter; policy accept;
@@ -1042,28 +1269,48 @@ exit 1
 
 A service must stay up. Since ConfOS 0.82 one that cannot is reported, and the computer stays reachable: the SSH
 server starts before the boot waits for the services, and after 20 seconds the boot names every enabled service that
-has no process and goes on. A service that ends at once (performed on 0.82):
+has no process and goes on. A service that ends at once:
 
 ```
-root@confos:/data/confos# echo "service broken enabled /usr/bin/false" >> declaration.conf
-root@confos:/data/confos# confos apply
-SELECTED b43807035dc696242e3aeeaa02617f816a89b9e824cb11041033853aa06e497f; restarting; after the restart `confos status` prints APPLIED b43807035dc696242e3aeeaa02617f816a89b9e824cb11041033853aa06e497f
-(serial console of the restart)
+root@workbench:~# cd /data/confos
+root@workbench:/data/confos# echo "service broken enabled /usr/bin/false" >> declaration.conf
+root@workbench:/data/confos# confos check
+OK 098c0f9bd66a45b327c8a4b7e7ab0e9caf18dad9b1188b12c48ff8236b392f5a 82 lines
+$ confos_apply
+APPLYING 098c0f9bd66a45b327c8a4b7e7ab0e9caf18dad9b1188b12c48ff8236b392f5a
+SELECTED 098c0f9bd66a45b327c8a4b7e7ab0e9caf18dad9b1188b12c48ff8236b392f5a; restarting; after the restart `confos status` prints APPLIED 098c0f9bd66a45b327c8a4b7e7ab0e9caf18dad9b1188b12c48ff8236b392f5a
+APPLIED 098c0f9bd66a45b327c8a4b7e7ab0e9caf18dad9b1188b12c48ff8236b392f5a
+```
+
+The serial console of the restart showed:
+
+```
 rc.boot: service broken does not stay up (log: /var/log/confos/broken.log)
 CONFOS SERVICE FAILED broken
-CONFOS READY b43807035dc696242e3aeeaa02617f816a89b9e824cb11041033853aa06e497f
-root@confos:~# confos status
-APPLIED b43807035dc696242e3aeeaa02617f816a89b9e824cb11041033853aa06e497f
-root@confos:~# confos services
+removing /system/generations/9dd3daed88007a0fbcbda857b8ea59cd4940c63387a03aebba212dc555be57f0 (no line of the declaration in force brings it)
+CONFOS READY ddbfb0dd9ac8e035917a7265ba3f698a3ce1ff1b4977b3a180e330623c7c8306
+CONFOS BOOT DONE 0.83
+```
+
+and on the machine:
+
+```
+root@workbench:~# confos status
+APPLIED 098c0f9bd66a45b327c8a4b7e7ab0e9caf18dad9b1188b12c48ff8236b392f5a
+root@workbench:~# confos services
 broken enabled - /usr/bin/false
-root@confos:~# cat /run/confos-services-failed
+ticker enabled 179 /usr/bin/sleep infinity
+dhcp-eth0 line 180 /usr/sbin/dhcpcd -B -4 eth0
+root@workbench:~# cat /run/confos-services-failed
 broken
-root@confos:/data/confos# sed -i '/^service broken /d' declaration.conf
-root@confos:/data/confos# confos apply
-SELECTED b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9; restarting; after the restart `confos status` prints APPLIED b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9
-(serial console of the restart)
-CONFOS READY b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9
-CONFOS BOOT DONE 0.82
+root@workbench:~# cd /data/confos
+root@workbench:/data/confos# sed -i '/^service broken /d' declaration.conf
+root@workbench:/data/confos# confos check
+OK b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f 81 lines
+$ confos_apply
+APPLYING b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f
+SELECTED b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f; restarting; after the restart `confos status` prints APPLIED b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f
+APPLIED b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f
 ```
 
 The boot reported the service and finished; `confos status` printed `APPLIED`, and the supervisor went on starting
@@ -1108,12 +1355,14 @@ Compiling is allowed (the compiler is recorded, and what it writes is data); run
 :   In the folder `PATH` and below it, your own scripts and compiled programs run; nowhere else.
 
 ```
+root@workbench:~# cd /data/confos
 root@workbench:/data/confos# echo "open /home/sam/projects" >> declaration.conf
 root@workbench:/data/confos# confos check
-OK 701f96c0e553eaff3f216970b0c9960e19dad323328e97a8806b209af0aa2ec3 78 lines
-root@workbench:/data/confos# confos apply
-APPLYING 701f96c0e553eaff3f216970b0c9960e19dad323328e97a8806b209af0aa2ec3
-SELECTED 701f96c0e553eaff3f216970b0c9960e19dad323328e97a8806b209af0aa2ec3; restarting; after the restart `confos status` prints APPLIED 701f96c0e553eaff3f216970b0c9960e19dad323328e97a8806b209af0aa2ec3
+OK a631b9c2bcd9dc9620793dd7710fd9db8a858b926eeef3d82abb1535ea2d8537 82 lines
+$ confos_apply
+APPLYING a631b9c2bcd9dc9620793dd7710fd9db8a858b926eeef3d82abb1535ea2d8537
+SELECTED a631b9c2bcd9dc9620793dd7710fd9db8a858b926eeef3d82abb1535ea2d8537; restarting; after the restart `confos status` prints APPLIED a631b9c2bcd9dc9620793dd7710fd9db8a858b926eeef3d82abb1535ea2d8537
+APPLIED a631b9c2bcd9dc9620793dd7710fd9db8a858b926eeef3d82abb1535ea2d8537
 ```
 
 The system made the folder at the start (it did not exist), owned by `sam`, and mounted it so that programs may run
@@ -1121,12 +1370,10 @@ from it, while the rest of the home stays closed:
 
 ```
 sam@workbench:~$ confos show | grep '^open'
-open /home/tester/work
-open /root/work
 open /home/tester/build
 open /home/sam/projects
 sam@workbench:~$ ls -ld projects
-drwxr-xr-x 2 sam sam 4096 Nov 29 01:53 projects
+drwxr-xr-x 2 sam sam 4096 Nov 29 08:04 projects
 sam@workbench:~$ findmnt -no TARGET,OPTIONS /home/sam/projects
 /home/sam/projects rw,nosuid,nodev,relatime
 sam@workbench:~$ findmnt -no TARGET,OPTIONS /home
@@ -1176,20 +1423,22 @@ Remove the line and apply, and the folder is an ordinary folder again. What lies
 it runs:
 
 ```
+root@workbench:~# cd /data/confos
 root@workbench:/data/confos# sed -i '\|^open /home/sam/projects$|d' declaration.conf
 root@workbench:/data/confos# confos check
-OK 35d543c1ff1d0e5983f9a49aac44fe8f569d983ee375d6ebb9579fe373f14794 77 lines
-(confos apply, restart)
+OK b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f 81 lines
+$ confos_apply
+APPLYING b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f
+SELECTED b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f; restarting; after the restart `confos status` prints APPLIED b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f
+APPLIED b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f
 sam@workbench:~$ confos show | grep '^open'
-open /home/tester/work
-open /root/work
 open /home/tester/build
 sam@workbench:~$ ls -l projects
 total 28
--rw-r--r-- 1 sam sam    30 Nov 29 01:53 hello.py
--rwxr-xr-x 1 sam sam    21 Nov 29 01:53 hello.sh
--rwxr-xr-x 1 sam sam 15872 Nov 29 01:53 prog
--rw-r--r-- 1 sam sam    72 Nov 29 01:53 prog.c
+-rw-r--r-- 1 sam sam    30 Nov 29 08:04 hello.py
+-rwxr-xr-x 1 sam sam    21 Nov 29 08:04 hello.sh
+-rwxr-xr-x 1 sam sam 15872 Nov 29 08:04 prog
+-rw-r--r-- 1 sam sam    72 Nov 29 08:04 prog.c
 sam@workbench:~$ cd projects
 sam@workbench:~/projects$ bash hello.sh; echo "exit $?"
 ConfOS: refused: this file is not recorded in the declaration (saved code input)
@@ -1230,7 +1479,7 @@ The messages you meet, and what each means:
 Examples as root:
 
 ```
-root@workbench:~# confpkg install /system/packages/nano-9.3.confpkg; echo "exit $?"
+root@workbench:~# confpkg install /system/packages/zstd-1.5.7.confpkg; echo "exit $?"
 confpkg: refused: programs are installed on this computer only through the declaration (a line 'package NAME VERSION', then confos apply)
 exit 1
 root@workbench:~# cp /usr/bin/true /usr/bin/mytool; echo "exit $?"
@@ -1270,6 +1519,7 @@ my script ran
 3. **A `compile` line**, for a C program of one file: it is compiled from its source into the image.
 
 ```
+root@workbench:~# cd /data/confos
 root@workbench:/data/confos# mkdir -p mine && cp /home/sam/hello.sh /home/sam/prog.c mine/
 root@workbench:/data/confos# echo "file /usr/local/bin/hello.sh 0755 $(sha256sum mine/hello.sh | cut -d" " -f1) mine/hello.sh" >> declaration.conf
 root@workbench:/data/confos# echo "compile /usr/local/bin/prog 0755 $(sha256sum mine/prog.c | cut -d" " -f1) mine/prog.c -O2 -Wall" >> declaration.conf
@@ -1277,10 +1527,14 @@ root@workbench:/data/confos# tail -2 declaration.conf
 file /usr/local/bin/hello.sh 0755 dbde3e1b7684010c46773fcb3da123a7fb62922adb2a128d0f5d733943551034 mine/hello.sh
 compile /usr/local/bin/prog 0755 59f753952cdfcda14b8f15e852907c08fc6aa1d6fb53d36abd98983269a8d9ef mine/prog.c -O2 -Wall
 root@workbench:/data/confos# confos check
-OK 176565359fb503887af12ca01cdf89886308a60a085f984dd778ac74251a82d6 80 lines
+OK 127c5d5a9dbcbabeafe53c5c715fd85051b2cd06bc2f96a5815dacf0c4631b62 83 lines
+$ confos_apply
+APPLYING 127c5d5a9dbcbabeafe53c5c715fd85051b2cd06bc2f96a5815dacf0c4631b62
+SELECTED 127c5d5a9dbcbabeafe53c5c715fd85051b2cd06bc2f96a5815dacf0c4631b62; restarting; after the restart `confos status` prints APPLIED 127c5d5a9dbcbabeafe53c5c715fd85051b2cd06bc2f96a5815dacf0c4631b62
+APPLIED 127c5d5a9dbcbabeafe53c5c715fd85051b2cd06bc2f96a5815dacf0c4631b62
 ```
 
-After the application:
+After the restart:
 
 ```
 sam@workbench:~$ ls -l /usr/local/bin
@@ -1297,10 +1551,15 @@ sam@workbench:~$ cp /usr/local/bin/hello.sh mycopy.sh; bash mycopy.sh; echo "exi
 ConfOS: refused: this file is not recorded in the declaration (saved code input)
 bash: mycopy.sh: Permission denied
 exit 126
+sam@workbench:~$ echo $PATH
+/usr/bin:/usr/sbin
 ```
 
-The recorded file runs; a copy of it in the home is a file of your own again and is refused. `/usr/local/bin` is not
-on the search path (`PATH` is `/usr/bin:/usr/sbin` in a login shell), so call such programs by their full name.
+The recorded file runs; a copy of it in the home is a file of your own again and is refused. `/usr/bin:/usr/sbin` is
+the search path that `/etc/profile` sets in a login shell: an interactive session, or `bash -l` as in this book. A
+shell that does not read `/etc/profile` keeps the search path of the SSH server, `/usr/bin:/bin`; that is what
+`ssh sam@confos 'echo $PATH'` prints, and also commands sent on the standard input of `ssh sam@confos` without a
+command (see "How the examples were made"). `/usr/local/bin` is on neither, so call such programs by their full name.
 
 ## 5.3 When an application fails
 
@@ -1311,54 +1570,52 @@ recipe without its checksum), 3.6 (a saved network with a control interface) and
 Since ConfOS 0.82 `confos check` checks every line as `confos apply` does before it builds, the targets and
 checksums of `file` lines included, so an `OK` means that nothing in the lines themselves stops the application.
 What only a build can show, a recipe that fails, `confos apply` finds; and what that application built before it
-failed leaves the system partition again, so that `APPLIED` stays true. Performed on 0.82, with a copy of the
-declaration, a script `mine/hello.sh`, and a recipe `mine/broken.recipe` whose build fails on purpose after the
-package `greeting` of chapter 2 has been built:
+failed leaves the system partition again, so that `APPLIED` stays true. With a copy of the declaration, the script
+`mine/hello.sh` of section 5.2, and a recipe `mine/broken.recipe` whose build fails on purpose after hello of
+section 2.2 has been built again:
 
 ```
-root@confos:/data/confos# printf "echo hello\n" > mine/hello.sh
-root@confos:/data/confos# cp declaration.conf try.conf
-root@confos:/data/confos# echo "file /etc/hosts 0644 $(sha256sum mine/hello.sh | cut -d" " -f1) mine/hello.sh" >> try.conf
-root@confos:/data/confos# confos check try.conf; echo "exit $?"
-confos: try.conf:7: file /etc/hosts: file targets must be in /home, /usr/local, /etc/confos/user or /etc/sudoers.d
+root@workbench:~# cd /data/confos
+root@workbench:/data/confos# cp declaration.conf try.conf
+root@workbench:/data/confos# echo "file /etc/hosts 0644 $(sha256sum mine/hello.sh | cut -d" " -f1) mine/hello.sh" >> try.conf
+root@workbench:/data/confos# confos check try.conf; echo "exit $?"
+confos: try.conf:86: file /etc/hosts: file targets must be in /home, /usr/local, /etc/confos/user or /etc/sudoers.d
 exit 1
-root@confos:/data/confos# cp declaration.conf try.conf
-root@confos:/data/confos# echo "file /usr/local/bin/hello.sh 0755 0000000000000000000000000000000000000000000000000000000000000000 mine/hello.sh" >> try.conf
-root@confos:/data/confos# confos check try.conf; echo "exit $?"
-confos: try.conf:7: file /usr/local/bin/hello.sh: checksum mismatch: mine/hello.sh has sha256 5dbad7dd0b9b122dcd9956884390f4aac4738caba8ff53498a7ab6718b176c30, the line names 0000000000000000000000000000000000000000000000000000000000000000
+root@workbench:/data/confos# cp declaration.conf try.conf
+root@workbench:/data/confos# echo "file /usr/local/bin/x.sh 0755 0000000000000000000000000000000000000000000000000000000000000000 mine/hello.sh" >> try.conf
+root@workbench:/data/confos# confos check try.conf; echo "exit $?"
+confos: try.conf:86: file /usr/local/bin/x.sh: checksum mismatch: mine/hello.sh has sha256 dbde3e1b7684010c46773fcb3da123a7fb62922adb2a128d0f5d733943551034, the line names 0000000000000000000000000000000000000000000000000000000000000000
 exit 1
-root@confos:/data/confos# printf "name: broken\nversion: 1.0\nbuild:\necho this build fails on purpose\nfalse\n" > mine/broken.recipe
-root@confos:/data/confos# cp declaration.conf try.conf
-root@confos:/data/confos# echo "package greeting 1.0 examples/greeting.recipe $(sha256sum examples/greeting.recipe | cut -d" " -f1)" >> try.conf
-root@confos:/data/confos# echo "package broken 1.0 mine/broken.recipe $(sha256sum mine/broken.recipe | cut -d" " -f1)" >> try.conf
-root@confos:/data/confos# ls /system/packages | wc -l
-63
-root@confos:/data/confos# confos apply try.conf; echo "exit $?"
-APPLYING e2b478d338fe645ed5987c7d6aff65d1bdf321725830723b77bd4cdd8943d47e
-building greeting 1.0 from /data/confos/work/recipes/greeting/greeting.recipe
+root@workbench:/data/confos# printf "name: broken\nversion: 1.0\nbuild:\necho this build fails on purpose\nfalse\n" > mine/broken.recipe
+root@workbench:/data/confos# cp declaration.conf try.conf
+root@workbench:/data/confos# echo "package hello 2.12.3 programs/hello/hello.recipe $(sha256sum programs/hello/hello.recipe | cut -d" " -f1)" >> try.conf
+root@workbench:/data/confos# echo "package broken 1.0 mine/broken.recipe $(sha256sum mine/broken.recipe | cut -d" " -f1)" >> try.conf
+root@workbench:/data/confos# ls /system/packages | wc -l
+65
+root@workbench:/data/confos# confos apply try.conf 2>&1 | grep -v '^installed '
+APPLYING 6447fd8d7674ad9effe58004deb65938620e08acda704a6460b640adabd76298
+building hello 2.12.3 from /data/confos/work/recipes/hello/hello.recipe
 building broken 1.0 from /data/confos/work/recipes/broken/broken.recipe
 confos: the build log broken-1.0.log is kept as /data/confos/logs/broken-1.0.log
-confos: the build log greeting-1.0.log is kept as /data/confos/logs/greeting-1.0.log
+confos: the build log hello-2.12.3.log is kept as /data/confos/logs/hello-2.12.3.log
 removing /system/packages/broken-1.0.log (no line of the declaration in force brings it)
-removing /system/packages/greeting-1.0.confpkg (no line of the declaration in force brings it)
-removing /system/packages/greeting-1.0.log (no line of the declaration in force brings it)
+removing /system/packages/hello-2.12.3.confpkg (no line of the declaration in force brings it)
+removing /system/packages/hello-2.12.3.log (no line of the declaration in force brings it)
 confos: the application failed; 3 files it left on /system removed
 confos: package broken 1.0: build failed
 confpkg: broken: build failed, see /system/packages/broken-1.0.log
-
-exit 1
-root@confos:/data/confos# ls /system/packages | wc -l; confos status
-63
-APPLIED b393a2999dcb4d3d8546eea483855c5604ed35258baa55f5d6c9c50dd717cdd9
-root@confos:/data/confos# ls /data/confos/logs; tail -2 /data/confos/logs/broken-1.0.log
+root@workbench:/data/confos# ls /system/packages | wc -l; confos status
+65
+APPLIED 127c5d5a9dbcbabeafe53c5c715fd85051b2cd06bc2f96a5815dacf0c4631b62
+root@workbench:/data/confos# ls /data/confos/logs; tail -2 /data/confos/logs/broken-1.0.log
 broken-1.0.log
-greeting-1.0.log
+hello-2.12.3.log
 + false
 confpkg: FAILED with status 1 after 0 s
-root@confos:/data/confos# rm try.conf
+root@workbench:/data/confos# rm try.conf
 ```
 
-The store holds the 63 packages it held before; the build logs of the failed application are kept in
+The store holds the packages it held before; the build logs of the failed application are kept in
 `/data/confos/logs/` (the last line of `confpkg` still names the place where the log was written during the build).
 In ConfOS 0.81 `confos check` printed `OK` for both `file` lines, and the packages built before a failure stayed in
 the store until the next successful start.
@@ -1385,40 +1642,39 @@ line names the new release, with its tree beside the declaration, and the `packa
 `confos apply` builds what the store lacks with the tools of the release in force, writes a new generation (kernel,
 initramfs, root) and restarts into it. There is no update command, and nothing is updated that no line names.
 
-The example in this chapter was performed on 0.81 and goes from 0.81 to 0.81.1 and back. On 0.82 the commands are
-the same with the numbers of its update states, 0.82.1 (tzdata 2026f) and 0.82.2 (iana-etc 20261119); that cycle,
-0.82 to 0.82.1 to 0.82.2 and back to 0.82, was observed in the checks of release 0.82. 0.81.1 is not a release for use: it is an update
+The example in this chapter goes from 0.83 to 0.83.1 and back. 0.83.1 is not a release for use: it is an update
 state made for the checks of ConfOS, a tag in the ConfOS repository that changes one thing, tzdata 2026c to 2026f,
 and with it the packages base-files and confos, which carry the release number.
 
 ## 6.2 Bringing the tree
 
-On another computer with a copy of the ConfOS repository, make the tree of the new release in an empty folder,
-compute its checksum, and send it to the computer with the new sources it names:
+On the other computer, `$CONFOS` is the ConfOS tree of *Building ConfOS* 2.4, a copy of the ConfOS repository
+with its tags (`git -C "$CONFOS" tag` lists `0.83.1`), and `$SRC` holds the sources of *Building ConfOS* chapter 3,
+among them `tzdata2026f.tar.gz`, the one new source of 0.83.1. In the folder of section 2.2, make the tree of the
+new release, compute its checksum, and send it to the machine with the new source:
 
 ```
-$ mkdir ../rel-0.81.1 && git archive 0.81.1 | tar -x -C ../rel-0.81.1
-$ cd ..
-$ python3 -I rel-0.81.1/tools/confpkg treesum rel-0.81.1
-b35fd31114c42732ebab1480fae816acebaa44f8226f2febf74f9ca24adc59ce  rel-0.81.1
-$ sha256sum tzdata2026f.tar.gz
-01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d  tzdata2026f.tar.gz
-$ tar -c rel-0.81.1 tzdata2026f.tar.gz | ssh root@HOST 'tar -x --no-same-owner -C /data/confos'
+$ mkdir rel-0.83.1 && git -C "$CONFOS" archive 0.83.1 | tar -x -C rel-0.83.1
+$ python3 -I rel-0.83.1/tools/confpkg treesum rel-0.83.1
+42318d3406d76b8851aa13abd59d7cc632287158b84625d8e9aadaecd06570e9  rel-0.83.1
+$ sha256sum "$SRC/tzdata2026f.tar.gz"
+01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d  $SRC/tzdata2026f.tar.gz
+$ tar -c rel-0.83.1 -C "$SRC" tzdata2026f.tar.gz | ssh root@confos 'tar -x --no-same-owner -C /data/confos'
 ```
 
-(The SSH server of ConfOS has no SFTP, so files travel through `tar`; `--no-same-owner` makes root the owner, so
-that root may remove them later.) Which lines change is shown by the difference of the two base declarations,
-`git diff 0.81 0.81.1 -- declarations/base.conf`:
+(`sha256sum` prints the full name of the file; the folder is written here as `$SRC`.) Which lines change is shown
+by the difference of the two base declarations:
 
 ```
--base 0.81
-+base 0.81.1
--package base-files 0.81
-+package base-files 0.81.1
+$ git -C "$CONFOS" diff 0.83 0.83.1 -- declarations/base.conf | grep '^[-+][a-z]'
+-base 0.83
++base 0.83.1
+-package base-files 0.83
++package base-files 0.83.1
 -package tzdata 2026c
 +package tzdata 2026f
--package confos 0.81
-+package confos 0.81.1
+-package confos 0.83
++package confos 0.83.1
 ```
 
 ## 6.3 Applying the update
@@ -1427,86 +1683,113 @@ Before:
 
 ```
 root@workbench:~# grep VERSION_ID /etc/os-release
-VERSION_ID=0.81
+VERSION_ID=0.83
 root@workbench:~# grep -h "^version" /usr/lib/confpkg/tzdata.passport /usr/lib/confpkg/confos.passport
 version 2026c
-version 0.81
+version 0.83
 ```
 
 The four lines, with the tree named on the `base` line by its folder and checksum:
 
 ```
-root@workbench:/data/confos# sed -i -e 's/^base 0.81$/base 0.81.1 rel-0.81.1 b35fd31114c42732ebab1480fae816acebaa44f8226f2febf74f9ca24adc59ce/' -e 's/^package base-files 0.81$/package base-files 0.81.1/' -e 's/^package tzdata 2026c$/package tzdata 2026f/' -e 's/^package confos 0.81$/package confos 0.81.1/' base.conf
-root@workbench:/data/confos# grep -E '^base|^package (base-files|tzdata|confos) ' base.conf
-base 0.81.1 rel-0.81.1 b35fd31114c42732ebab1480fae816acebaa44f8226f2febf74f9ca24adc59ce
-package base-files 0.81.1
+root@workbench:~# cd /data/confos
+root@workbench:/data/confos# ls
+declaration.conf
+kernel
+keys.conf
+logs
+mine
+programs
+rel-0.83.1
+sudoers-tester
+tzdata2026f.tar.gz
+wifi
+root@workbench:/data/confos# sed -i -e 's/^base 0.83$/base 0.83.1 rel-0.83.1 42318d3406d76b8851aa13abd59d7cc632287158b84625d8e9aadaecd06570e9/' -e 's/^package base-files 0.83$/package base-files 0.83.1/' -e 's/^package tzdata 2026c$/package tzdata 2026f/' -e 's/^package confos 0.83$/package confos 0.83.1/' declaration.conf
+root@workbench:/data/confos# grep -E '^base|^package (base-files|tzdata|confos) ' declaration.conf
+base 0.83.1 rel-0.83.1 42318d3406d76b8851aa13abd59d7cc632287158b84625d8e9aadaecd06570e9
+package base-files 0.83.1
 package tzdata 2026f
-package confos 0.81.1
+package confos 0.83.1
 root@workbench:/data/confos# confos check
-OK aae7603f42f94d84852761396bc6fcd4879f9354766ea027391ff31daba02c6d 84 lines
-root@workbench:/data/confos# confos apply
-APPLYING aae7603f42f94d84852761396bc6fcd4879f9354766ea027391ff31daba02c6d
-building base-files 0.81.1 from /data/confos/work/recipes/base-files/base-files.recipe
+OK 3a854cbb195a9bdfa1c0b6c10532dd2ad09ee62f57f475d7b66fb3188f8f7f1f 83 lines
+$ confos_apply
+APPLYING 3a854cbb195a9bdfa1c0b6c10532dd2ad09ee62f57f475d7b66fb3188f8f7f1f
+building base-files 0.83.1 from /data/confos/work/recipes/base-files/base-files.recipe
 building tzdata 2026f from /data/confos/work/recipes/tzdata/tzdata.recipe
-building confos 0.81.1 from /data/confos/work/recipes/confos/confos.recipe
-SELECTED aae7603f42f94d84852761396bc6fcd4879f9354766ea027391ff31daba02c6d; restarting; after the restart `confos status` prints APPLIED aae7603f42f94d84852761396bc6fcd4879f9354766ea027391ff31daba02c6d
+building confos 0.83.1 from /data/confos/work/recipes/confos/confos.recipe
+SELECTED 3a854cbb195a9bdfa1c0b6c10532dd2ad09ee62f57f475d7b66fb3188f8f7f1f; restarting; after the restart `confos status` prints APPLIED 3a854cbb195a9bdfa1c0b6c10532dd2ad09ee62f57f475d7b66fb3188f8f7f1f
+APPLIED 3a854cbb195a9bdfa1c0b6c10532dd2ad09ee62f57f475d7b66fb3188f8f7f1f
 ```
 
-The application took 36 seconds. After it:
+The application took 44 seconds. After it:
 
 ```
-root@workbench:~# confos status
-APPLIED aae7603f42f94d84852761396bc6fcd4879f9354766ea027391ff31daba02c6d
 root@workbench:~# grep VERSION_ID /etc/os-release
-VERSION_ID=0.81.1
+VERSION_ID=0.83.1
 root@workbench:~# grep -h "^version\|^source" /usr/lib/confpkg/tzdata.passport
 version 2026f
 source tzdata2026f.tar.gz sha256 01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d
 root@workbench:~# ls /system/trees
-0.81.1
-root@workbench:~# nano --version | head -1
- GNU nano, version 9.3
+0.83.1
+root@workbench:~# id sam
+uid=1001(sam) gid=1001(sam) groups=1001(sam),999(users)
+root@workbench:~# /usr/local/bin/prog
+my program ran
 root@workbench:~# hostname
 workbench
 ```
 
-Your own lines (here nano, the account, the settings) stay as they were. The serial console printed
-`CONFOS BOOT DONE 0.81.1`, and the new generation removed what the old release had brought:
+Your own lines (here the account, the compiled program, the settings) stay as they were. The serial console printed
+`CONFOS BOOT DONE 0.83.1`, and the new generation removed what the old release had brought and the logs of the
+builds:
 
 ```
+removing /system/generations/a2d885a3ec14f475759261c7ce43799ced32f8da86dcf7d047faa715ec186101 (no line of the declaration in force brings it)
+removing /system/packages/base-files-0.83.1.log (no line of the declaration in force brings it)
+removing /system/packages/base-files-0.83.confpkg (no line of the declaration in force brings it)
+removing /system/packages/confos-0.83.1.log (no line of the declaration in force brings it)
+removing /system/packages/confos-0.83.confpkg (no line of the declaration in force brings it)
+removing /system/packages/tzdata-2026c.confpkg (no line of the declaration in force brings it)
+removing /system/packages/tzdata-2026f.log (no line of the declaration in force brings it)
 removing /system/sources/tzdata2026c.tar.gz (no line of the declaration in force brings it)
 removing /system/tree (no line of the declaration in force brings it)
 ```
 
-The tree of 0.81.1 is now kept on the computer, so a later declaration may write `base 0.81.1` without the folder.
+The tree of 0.83.1 is now kept on the computer, so a later declaration may write `base 0.83.1` without the folder.
 
 ## 6.4 Going back
 
 The computer keeps only the release in force. To go back, bring the tree of the earlier release and the sources that
-it names and the release in force does not, and write its lines again:
+it names and the release in force does not, and write its lines again. On the other computer, in the same folder
+(the command on the machine also removes the tree and the source of 0.83.1, which are no longer needed there):
 
 ```
-$ mkdir rel-0.81 && (cd confos && git archive 0.81 | tar -x -C ../rel-0.81)
-$ python3 -I rel-0.81/tools/confpkg treesum rel-0.81
-720b6b16354fb5be1fc735d8f2852e43c99067c4889495c49230bc41b0f38a8f  rel-0.81
-$ tar -c rel-0.81 tzdata2026c.tar.gz | ssh root@HOST 'rm -rf /data/confos/rel-0.81.1 /data/confos/tzdata2026f.tar.gz; tar -x --no-same-owner -C /data/confos'
-root@workbench:/data/confos# sed -i -e 's/^base 0.81.1 .*/base 0.81 rel-0.81 720b6b16354fb5be1fc735d8f2852e43c99067c4889495c49230bc41b0f38a8f/' -e 's/^package base-files 0.81.1$/package base-files 0.81/' -e 's/^package tzdata 2026f$/package tzdata 2026c/' -e 's/^package confos 0.81.1$/package confos 0.81/' base.conf
+$ mkdir rel-0.83 && git -C "$CONFOS" archive 0.83 | tar -x -C rel-0.83
+$ python3 -I rel-0.83/tools/confpkg treesum rel-0.83
+e20c9d1f9d7bab5c392330095d351383347e2f7326b4bc9ba1df28f3556eff73  rel-0.83
+$ tar -c rel-0.83 -C "$SRC" tzdata2026c.tar.gz | ssh root@confos 'rm -rf /data/confos/rel-0.83.1 /data/confos/tzdata2026f.tar.gz; tar -x --no-same-owner -C /data/confos'
+root@workbench:~# cd /data/confos
+root@workbench:/data/confos# sed -i -e 's/^base 0.83.1 .*/base 0.83 rel-0.83 e20c9d1f9d7bab5c392330095d351383347e2f7326b4bc9ba1df28f3556eff73/' -e 's/^package base-files 0.83.1$/package base-files 0.83/' -e 's/^package tzdata 2026f$/package tzdata 2026c/' -e 's/^package confos 0.83.1$/package confos 0.83/' declaration.conf
+root@workbench:/data/confos# grep -E '^base|^package (base-files|tzdata|confos) ' declaration.conf
+base 0.83 rel-0.83 e20c9d1f9d7bab5c392330095d351383347e2f7326b4bc9ba1df28f3556eff73
+package base-files 0.83
+package tzdata 2026c
+package confos 0.83
 root@workbench:/data/confos# confos check
-OK a25d4b0e8611aa11ede09956b6fe69bd37c88861c4c0f774252a1ae4883c6d9a 84 lines
-root@workbench:/data/confos# confos apply
-APPLYING a25d4b0e8611aa11ede09956b6fe69bd37c88861c4c0f774252a1ae4883c6d9a
-building base-files 0.81 from /data/confos/work/recipes/base-files/base-files.recipe
+OK 89380958e3ab5e3568bc45429b9201a4487724996b044d409defc020135d2ab7 83 lines
+$ confos_apply
+APPLYING 89380958e3ab5e3568bc45429b9201a4487724996b044d409defc020135d2ab7
+building base-files 0.83 from /data/confos/work/recipes/base-files/base-files.recipe
 building tzdata 2026c from /data/confos/work/recipes/tzdata/tzdata.recipe
-building confos 0.81 from /data/confos/work/recipes/confos/confos.recipe
-SELECTED a25d4b0e8611aa11ede09956b6fe69bd37c88861c4c0f774252a1ae4883c6d9a; restarting; after the restart `confos status` prints APPLIED a25d4b0e8611aa11ede09956b6fe69bd37c88861c4c0f774252a1ae4883c6d9a
-root@workbench:~# confos status
-APPLIED a25d4b0e8611aa11ede09956b6fe69bd37c88861c4c0f774252a1ae4883c6d9a
+building confos 0.83 from /data/confos/work/recipes/confos/confos.recipe
+SELECTED 89380958e3ab5e3568bc45429b9201a4487724996b044d409defc020135d2ab7; restarting; after the restart `confos status` prints APPLIED 89380958e3ab5e3568bc45429b9201a4487724996b044d409defc020135d2ab7
+APPLIED 89380958e3ab5e3568bc45429b9201a4487724996b044d409defc020135d2ab7
 root@workbench:~# grep VERSION_ID /etc/os-release
-VERSION_ID=0.81
+VERSION_ID=0.83
 root@workbench:~# grep -h "^version" /usr/lib/confpkg/tzdata.passport
 version 2026c
 root@workbench:~# ls /system/trees
-0.81
+0.83
 ```
 
 The packages of the earlier versions were built again from their recipes and sources, because their files had left
@@ -1562,9 +1845,34 @@ make DESTDIR=$DEST install
 `needs: ncurses`
 :   ncurses is not in the build set, so it is named; it is in the base, so the line can be applied at once.
 
+### Bringing the source and the recipe
+
+As in section 2.2, on the other computer, in the same folder:
+
+```
+$ mkdir -p programs/nano
+$ curl -fL -o programs/nano/nano-9.3.tar.xz https://www.nano-editor.org/dist/latest/nano-9.3.tar.xz
+$ sha256sum programs/nano/nano-9.3.tar.xz
+a9affc52c9596ee0682bcdd4ceb3c0b235eb221d83d733dfd9b0dff45897cb0d  programs/nano/nano-9.3.tar.xz
+$ cat > programs/nano/nano.recipe << 'EOF'
+> name: nano
+> version: 9.3
+> source: nano-9.3.tar.xz a9affc52c9596ee0682bcdd4ceb3c0b235eb221d83d733dfd9b0dff45897cb0d
+> needs: ncurses
+> build:
+> ./configure --prefix=/usr --sysconfdir=/etc --enable-utf8
+> make
+> make DESTDIR=$DEST install
+> EOF
+$ tar -c programs/nano | ssh root@confos 'tar -x --no-same-owner -C /data/confos'
+```
+
+(The progress table of `curl` is left out.)
+
 ### The line
 
 ```
+root@workbench:~# cd /data/confos
 root@workbench:/data/confos# nano --version; echo "exit $?"
 bash: line 5: nano: command not found
 exit 127
@@ -1572,14 +1880,15 @@ root@workbench:/data/confos# echo "package nano 9.3 programs/nano/nano.recipe $(
 root@workbench:/data/confos# tail -1 declaration.conf
 package nano 9.3 programs/nano/nano.recipe 5c25381ddf0467821e25d6e613fd498356740f3a5c7cc2954789a3064982d90f
 root@workbench:/data/confos# confos check
-OK 8fac468c6c923d93f24e792eda8d157b8fda6e7282b2adb72e7403d12e67827d 78 lines
-root@workbench:/data/confos# confos apply
-APPLYING 8fac468c6c923d93f24e792eda8d157b8fda6e7282b2adb72e7403d12e67827d
+OK 5c0c9813e2357f3f3d97ae683e1012cb78dc3307747ea66d7cd55dea014fe505 84 lines
+$ confos_apply
+APPLYING 5c0c9813e2357f3f3d97ae683e1012cb78dc3307747ea66d7cd55dea014fe505
 building nano 9.3 from /data/confos/work/recipes/nano/nano.recipe
-SELECTED 8fac468c6c923d93f24e792eda8d157b8fda6e7282b2adb72e7403d12e67827d; restarting; after the restart `confos status` prints APPLIED 8fac468c6c923d93f24e792eda8d157b8fda6e7282b2adb72e7403d12e67827d
+SELECTED 5c0c9813e2357f3f3d97ae683e1012cb78dc3307747ea66d7cd55dea014fe505; restarting; after the restart `confos status` prints APPLIED 5c0c9813e2357f3f3d97ae683e1012cb78dc3307747ea66d7cd55dea014fe505
+APPLIED 5c0c9813e2357f3f3d97ae683e1012cb78dc3307747ea66d7cd55dea014fe505
 ```
 
-The application, with the build, took 48 seconds.
+The application, with the build, took 55 seconds.
 
 ### Contents
 
@@ -1588,29 +1897,33 @@ sam@workbench:~$ nano --version
  GNU nano, version 9.3
  (C) 2026 the Free Software Foundation and various contributors
  Compiled options: --enable-utf8
-sam@workbench:~$ grep '^file' /usr/lib/confpkg/nano.passport | awk '{print $2}'
+sam@workbench:~$ grep '^file' /usr/lib/confpkg/nano.passport | awk '{print $2}' | head -3
 usr/bin/nano
 usr/share/nano/asm.nanorc
 usr/share/nano/autoconf.nanorc
-...                                  (44 files of syntax colouring in all)
-usr/share/nano/yaml.nanorc
+sam@workbench:~$ grep -c '^file usr/share/nano/' /usr/lib/confpkg/nano.passport
+44
 ```
+
+The package holds the program and 44 files of syntax colouring.
 
 ### Using it
 
 `nano notes.txt` opens the file; you type the text; Ctrl+O writes it (nano asks for the name, Enter confirms) and
-Ctrl+X leaves. Typed in that way as `sam`, nano wrote `[ Wrote 1 line ]` at the bottom of the screen, and:
+Ctrl+X leaves. In a session of `sam` (`ssh sam@confos`) type `nano notes.txt`, then the line `A note written in
+nano.`, then Ctrl+O, Enter and Ctrl+X. nano writes `[ Wrote 1 line ]` at the bottom of the screen, and:
 
 ```
 sam@workbench:~$ cat notes.txt; ls -l notes.txt
 A note written in nano.
--rw-r--r-- 1 sam sam 24 Nov 29 01:55 notes.txt
+-rw-r--r-- 1 sam sam 24 Nov 29 08:09 notes.txt
 ```
 
 A text file is data: you may write anything into it. Running it is another matter, also from inside nano. nano can
 run a command and insert its output (Ctrl+T, "Execute"). A command you type there is your own action, like a command
-at the prompt; but a saved script that it names is checked as everywhere else. With `bash hello.sh 2>&1; echo "exit
-$?"` typed after Ctrl+T in a new file `run.txt`, written and closed:
+at the prompt; but a saved script that it names is checked as everywhere else. Type `nano run.txt`, then Ctrl+T,
+then the command `bash hello.sh 2>&1; echo "exit $?"` (`hello.sh` is the script of section 4.1 in the home of
+`sam`) and Enter; nano inserts what the command printed. Then Ctrl+O, Enter and Ctrl+X:
 
 ```
 sam@workbench:~$ cat run.txt
@@ -1624,7 +1937,7 @@ formatting. Those programs are files of the image, and whatever they are asked t
 
 ## 7.2 Wi-Fi
 
-The order of the steps, all of them performed in section 3.6 on ConfOS 0.82:
+The order of the steps, all of them performed in section 3.6 on ConfOS 0.83:
 
 1. A kernel of your own with the driver and the firmware of your chip (`package linux 7.1.8 kernel/linux.recipe
    SHA256`), applied together with the lines of libnl and dhcpcd and, if your network gives addresses by DHCP,
@@ -1639,7 +1952,7 @@ The radio of a real computer was not tried: a virtual machine has none, and the 
 
 ## 7.3 Graphics
 
-ConfOS boots into a terminal; it has no desktop. What 0.81 has on the screen (0.82 has the same) was observed in the virtual machine
+ConfOS boots into a terminal; it has no desktop. What 0.83 has on the screen was observed in the virtual machine
 (QEMU's standard graphics card):
 
 ```
@@ -1651,20 +1964,20 @@ CONFIG_DRM_SIMPLEDRM=y
 CONFIG_VGA_CONSOLE=y
 CONFIG_FRAMEBUFFER_CONSOLE=y
 root@workbench:~# dmesg | grep -iE "fb0|drm|framebuffer|console \[" | head
-[    0.027691] printk: legacy console [tty0] enabled
-[    0.027875] printk: legacy console [ttyS0] enabled
-[    0.519098] ACPI: bus type drm_connector registered
-[    0.571445] [drm] Initialized simpledrm 1.0.0 for simple-framebuffer.0 on minor 0
-[    0.576791] simple-framebuffer simple-framebuffer.0: [drm] fb0: simpledrmdrmfb frame buffer device
+[    0.027320] printk: legacy console [tty0] enabled
+[    0.027501] printk: legacy console [ttyS0] enabled
+[    0.512990] ACPI: bus type drm_connector registered
+[    0.566872] [drm] Initialized simpledrm 1.0.0 for simple-framebuffer.0 on minor 0
+[    0.574888] simple-framebuffer simple-framebuffer.0: [drm] fb0: simpledrmdrmfb frame buffer device
 root@workbench:~# cat /sys/class/drm/card0-Unknown-1/modes
 1280x800
 root@workbench:~# ls -l /dev/dri/card0
-crw------- 1 root root 226, 0 Nov 29 01:55 /dev/dri/card0
+crw------- 1 root root 226, 0 Nov 29 08:08 /dev/dri/card0
 root@workbench:~# ls /dev/fb* 2>&1
 ls: cannot access '/dev/fb*': No such file or directory
 root@workbench:~# ps -eo pid,args | grep [g]etty
-  194 /usr/sbin/agetty -L 115200,38400,9600 ttyS0 vt100
-  195 /usr/sbin/agetty -L 115200,38400,9600 tty1 linux
+  196 /usr/sbin/agetty -L 115200,38400,9600 ttyS0 vt100
+  197 /usr/sbin/agetty -L 115200,38400,9600 tty1 linux
 ```
 
 What it can do: the kernel draws its text console on the screen, through the frame buffer that the firmware set up
@@ -1673,9 +1986,7 @@ offers a login on the first terminal. The last lines of that screen, read from t
 
 ```
 root@workbench:~# fold -w 160 /dev/vcs1 | grep -v "^ *$" | tail -3
-[    2.126706] audit: type=1400 audit(1795913708.627:6): apparmor="DENIED" operation="capable" class="cap" profile="confos-session" pid=194 comm="agetty" capabi
-lity=21  capname="sys_admin"
-workbench login: [    2.209470] clocksource: Watchdog remote CPU 3 read timed out
+workbench login:
 ```
 
 What it cannot do: there is no frame buffer device file (`/dev/fb0`), the graphics device `/dev/dri/card0` is open
@@ -1689,7 +2000,7 @@ exit 1
 ```
 
 A graphical program would need recipes of your own for all of that (libdrm, Mesa, a display server and their
-libraries), and access to the device for the account that runs it. None of this was tried on 0.81 or 0.82, and this book
+libraries), and access to the device for the account that runs it. None of this was tried on 0.83, and this book
 does not show it.
 
 # 8. Reference
@@ -1762,7 +2073,9 @@ The words in capitals are filled in by you; words in brackets may be left out.
 :   The saved wireless networks of `IFACE`: a configuration of wpa_supplicant beside the declaration, pinned by its
     SHA-256, written into the image as `/etc/confos/wifi/IFACE.conf`; the boot starts `/usr/sbin/wpa_supplicant`
     (a package of your own) for it under `confos-net`. A file with a control interface, `update_config`, or modules
-    and engines is refused (section 3.6).
+    and engines is refused (section 3.6). A session may read which file the programs of `wifi` and
+    `network IFACE dhcp` lines run and its SHA-256 (`/proc/PID/exe`), as for every other process, but not their
+    memory, and it may not attach to them or signal them (since 0.83).
 
 `service NAME enabled|disabled /PATH/PROGRAM [ARG...]`
 :   A program started at boot and started again when it ends, as root, confined like a session; output in
@@ -1777,35 +2090,49 @@ The words in capitals are filled in by you; words in brackets may be left out.
 
 A declaration must name at least the packages base-files, glibc, bash, linux, confos-boot, confos and confpkg.
 
-The declaration of the machine of this book at the end of chapter 7, its main file:
+The declaration of the machine of this book at the end of chapter 7: its main file without the 63 `package` lines of
+the base (the lines that this book added are from line 77 on; it also changed line 5, the `base` line that section
+6.4 wrote, line 66, the kernel of section 3.6, and lines 69 to 72, the settings of section 3.2 and the network of
+section 3.6), and the kinds of lines of the whole declaration:
 
 ```
-root@workbench:/data/confos# cat declaration.conf
-# The base declaration plus three opened folders: the checks of the Law (scripts/law-tests.sh)
-# and the system building its own packages under the Law (REBUILD-LAW.tsv).
-include base.conf
-open /home/tester/work
-open /root/work
-open /home/tester/build
-account sam auto auto users /bin/bash /home/sam
-package nano 9.3 programs/nano/nano.recipe 5c25381ddf0467821e25d6e613fd498356740f3a5c7cc2954789a3064982d90f
-file /usr/local/bin/hello.sh 0755 dbde3e1b7684010c46773fcb3da123a7fb62922adb2a128d0f5d733943551034 mine/hello.sh
-compile /usr/local/bin/prog 0755 59f753952cdfcda14b8f15e852907c08fc6aa1d6fb53d36abd98983269a8d9ef mine/prog.c -O2 -Wall
-group staff 2000
-password sam $6$examplesalt$7gi4onMIkp1RSHsSDRwvdfgl70cP0ONFues2N36d6PxhsRNzlTEEdxn0JRmmsFGt5j9Cd1nArp9Ervb6AxX/I1
-service ticker enabled /usr/bin/sleep infinity
-rule no-telnet 'add rule inet confos input tcp dport 23 drop'
-root@workbench:~# confos show | grep -v '^#' | awk 'NF {print $1}' | sort | uniq -c
+root@workbench:~# cd /data/confos
+root@workbench:/data/confos# grep -n -v '^package [a-z0-9+._-]* [^ ]*$' declaration.conf
+1:# ConfOS: the declaration of the base system (release 0.83).
+2:# Every package of the base, the settings of a virtual machine, an account for a person.
+3:# The SSH keys are in a second file of the same description (keys.conf), written by whoever
+4:# builds the system: see INTERFACE.md.
+5:base 0.83 rel-0.83 e20c9d1f9d7bab5c392330095d351383347e2f7326b4bc9ba1df28f3556eff73
+66:package linux 7.1.8 kernel/linux.recipe 3e2fa0a254c9544966d3fc19cc890574208a5013d7ef52aadfdbd6c3ae5a07bb
+69:setting hostname workbench
+70:setting timezone Europe/Berlin
+71:setting locale en_US.UTF-8
+72:network eth0 dhcp
+73:account tester 1000 1000 users /bin/bash /home/tester
+74:file /etc/sudoers.d/tester 0440 57ffd9aff278fe5993a0ac2476083dc8b9eca94164369543970daa388df28992 sudoers-tester
+75:include keys.conf
+76:open /home/tester/build
+77:account sam auto auto users /bin/bash /home/sam
+78:password sam $6$examplesalt$7gi4onMIkp1RSHsSDRwvdfgl70cP0ONFues2N36d6PxhsRNzlTEEdxn0JRmmsFGt5j9Cd1nArp9Ervb6AxX/I1
+79:group staff 2000
+80:package libnl 3.12.0 wifi/libnl.recipe 6f2870b9806fc6fcdc71c1d42f21c5b871fba6f31386b7fb6432ab48d1f84da0
+81:package dhcpcd 10.5.2 wifi/dhcpcd.recipe 294632b1731e7a4a6753831c29afc51962b2066431e1d1fda3715b3be963e6c4
+82:service ticker enabled /usr/bin/sleep infinity
+83:rule no-telnet 'add rule inet confos input tcp dport 23 drop'
+84:file /usr/local/bin/hello.sh 0755 dbde3e1b7684010c46773fcb3da123a7fb62922adb2a128d0f5d733943551034 mine/hello.sh
+85:compile /usr/local/bin/prog 0755 59f753952cdfcda14b8f15e852907c08fc6aa1d6fb53d36abd98983269a8d9ef mine/prog.c -O2 -Wall
+86:package nano 9.3 programs/nano/nano.recipe 5c25381ddf0467821e25d6e613fd498356740f3a5c7cc2954789a3064982d90f
+root@workbench:/data/confos# confos show | grep -v '^#' | awk 'NF {print $1}' | sort | uniq -c
       2 account
       3 authorized-key
       1 base
       1 compile
       2 file
       1 group
-      2 include
+      1 include
       1 network
-      3 open
-     64 package
+      1 open
+     66 package
       1 password
       1 rule
       1 service
@@ -1825,17 +2152,20 @@ root@workbench:~# confos show | grep -v '^#' | awk 'NF {print $1}' | sort | uniq
 
 ## 8.3 Messages of confos check
 
-Performed on a copy of the declaration, `try.conf`:
+Performed on a copy of the declaration, `try.conf`, which is removed at the end:
 
 ```
+root@workbench:~# cd /data/confos
+root@workbench:/data/confos# cp declaration.conf try.conf
 root@workbench:/data/confos# echo "setting sysctl:net.ipv4.ip_forward 0" >> try.conf; confos check try.conf
-OK 9414d2aecd03b4c90f0a62f5ecd125c8f47608ffa88c0a4feffd806a6723cf16 85 lines
+OK da6acf7c9709f77b531d8b15353b0e4413b8f8deddfa6f7ee491f204ccb8492f 85 lines
 root@workbench:/data/confos# echo "account sam 1002 1002 - /bin/bash /home/sam" >> try.conf; confos check try.conf; echo "exit $?"
-confos: try.conf:16: duplicate line for account sam
+confos: try.conf:88: duplicate line for account sam
 exit 1
 root@workbench:/data/confos# sed -i '$d' try.conf; echo 'install nano' >> try.conf; confos check try.conf; echo "exit $?"
-confos: try.conf:16: unknown line kind or wrong number of fields: install nano
+confos: try.conf:88: unknown line kind or wrong number of fields: install nano
 exit 1
+root@workbench:/data/confos# rm try.conf
 ```
 
 A recipe line without its checksum: section 2.2. A `file` line with a target outside its places or a wrong checksum

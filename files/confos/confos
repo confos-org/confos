@@ -29,7 +29,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "0.82"
+VERSION = "0.83"
 EPOCH = 1767225600
 os.environ.clear()
 os.environ.update(PATH="/usr/bin:/usr/sbin", LC_ALL="C.UTF-8", HOME="/root")
@@ -746,6 +746,8 @@ profile confos-session flags=(attach_disconnected,mediate_deleted) {
 # The programs that the boot starts for the wifi and 'network IFACE dhcp' lines: they may change
 # the network (net_admin, net_raw), run only files of the image, and write only below {NET_RUN}.
 # No session can enter this profile, signal or trace its processes, or write where they write.
+# A session may read what /proc shows of them (ptrace read: which file runs, /proc/PID/exe), as of
+# every other process; it cannot open their memory or attach to them (ptrace trace).
 profile confos-net flags=(attach_disconnected,mediate_deleted) {{
   capability net_admin,
   capability net_raw,
@@ -754,6 +756,7 @@ profile confos-net flags=(attach_disconnected,mediate_deleted) {{
   unix,
   signal (send, receive) peer=confos-net,
   signal (receive) peer=unconfined,
+  ptrace (readby) peer=confos-session,
   / r,
   /etc/** r,
   /usr/** mr,

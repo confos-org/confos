@@ -45,10 +45,13 @@ awk -v h="$tmp/head.md" -v o="$tmp/opening.md" -v b="$tmp/body.md" '
 touch "$tmp/opening.md"; cat "$tmp/head.md" "$tmp/body.md" > "$tmp/text.md"
 opening() { pandoc --from markdown -t "$1" "$tmp/opening.md"; }
 opts=(--from markdown --metadata-file "$here/labels-$lang.yaml" -M version="$version" --toc --toc-depth=2)
+# The HTML forms keep the tabs of the examples as tabs (a program such as wpa_passphrase prints them); the PDF shows
+# them as spaces, which the text says where it matters.
+html=(--preserve-tabs)
 [ -f "$dir/render.yaml" ] && opts+=(--defaults "$dir/render.yaml")
 
 if [[ " $forms " == *" pages "* || " $forms " == *" archive "* ]]; then
-  pandoc "${opts[@]}" "$tmp/text.md" -t chunkedhtml -V opening="$(opening html)" --template "$here/templates/pages.html" \
+  pandoc "${opts[@]}" "${html[@]}" "$tmp/text.md" -t chunkedhtml -V opening="$(opening html)" --template "$here/templates/pages.html" \
     -M logo=confos-logo.svg -o "$tmp/pages"
   mv "$tmp/pages" "$tmp/$base"   # (pandoc writes a zip file when the name has an extension, as 0.81 has)
   rm -f "$tmp/$base/sitemap.json"
@@ -63,7 +66,7 @@ if [[ " $forms " == *" pages "* ]]; then
   rm -rf "$out/$base"; mv "$tmp/$base" "$out/$base"
 fi
 if [[ " $forms " == *" single "* ]]; then
-  pandoc "${opts[@]}" "$tmp/text.md" -s -t html -V opening="$(opening html)" --template "$here/templates/single.html" \
+  pandoc "${opts[@]}" "${html[@]}" "$tmp/text.md" -s -t html -V opening="$(opening html)" --template "$here/templates/single.html" \
     --css "$here/style.css" -M logo="$here/logo/confos-logo.svg" --embed-resources \
     -o "$out/$base-NOCHUNKS.html"
 fi
