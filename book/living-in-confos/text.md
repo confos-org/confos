@@ -28,10 +28,11 @@ This book starts where *Building ConfOS* ends: on the computer that its chapters
 that its section 10.2 assembles from `declarations/base.conf`, booted as in its section 10.3, with the line
 `open /home/tester/build` of its section 11.1 applied. Every command in this book was performed on such a computer,
 ConfOS 0.83 in a virtual machine (QEMU with KVM, 4 processors, 8 GiB of memory), on 29 November 2026 between
-06:48 and 07:10 UTC, in the order of the book, from section 1.1 to the end of chapter 8, the Wi-Fi of section 3.6
+07:27 and 07:51 UTC, in the order of the book, from section 1.1 to the end of chapter 8, the Wi-Fi of section 3.6
 included. Perform the book in its order and you see the outputs it shows, with three differences: the times and
 dates; the identities of the declarations (a SHA-256 that covers `keys.conf`, which holds your own keys); and the
-line numbers that the shell adds to its messages (see below).
+line numbers that the shell adds to its messages (see below). Some lines of output end with a blank (for
+example those of `ip -br addr` in sections 3.5 and 3.6); the text keeps those blanks, but the PDF cannot show them.
 
 There are two computers. **The machine** is the computer that runs ConfOS. **The other computer** is the host of
 *Building ConfOS*, where the ConfOS tree (`$CONFOS`) and the sources (`$SRC`) of its section 2.4 are, and the key
@@ -99,6 +100,13 @@ dhcp` lines since 0.83: which file runs and its SHA-256, not their memory; chapt
 tree, and with it the `base` line, is the same for a reader whose copy is the published repository; before, the whole
 tree of the tag was taken, and its checksum differed between copies. The whole book was performed again on 0.83 in
 its order, so the outputs of every chapter are those of that one run.
+
+29 November 2026, after the final check by the case party (entries 128-134): the preface names the times of the run
+whose outputs are shown and says that blanks at line ends are kept; the excerpts of the serial console in sections
+2.3, 3.8 and 6.3 and the durations of the applications are those of the same run; the empty line that section 5.3
+prints is shown; section 7.3 says when the kernel message after `login:` appears; sections 3.6 and 8.5 say where the
+source files of a recipe are looked for (the kernel recipe of section 3.6 takes the source and the files of the
+kernel from the release in force). No command changed.
 
 # 1. The declaration
 
@@ -237,9 +245,10 @@ the new declaration in force, and prints the report of success, `APPLIED` and th
 refuses the declaration, it prints `confos: REASON` and nothing changes; the loop then waits in vain, so stop it with
 Ctrl+C.
 
-The applications of this book took between 31 and 55 seconds each, from `confos_apply` to its last
-line, including the restart and the building of the small packages they needed; one that builds a kernel of your own
-(section 3.6) took 7 minutes 29 seconds.
+The applications of this book took between 30 and 60 seconds each, from `confos_apply` to its last
+line, including the restart and the building of the small packages they needed; the two of section 3.8 that add and
+remove a service that cannot stay up took 78 and 69 seconds (the boot waits 20 seconds for it); one that builds a
+kernel of your own (section 3.6) took 9 minutes 6 seconds.
 
 # 2. A program: a recipe and a line
 
@@ -420,15 +429,16 @@ hello-2.12.3.tar.gz
 hello.recipe
 ```
 
-The serial console showed what the new generation removed once it had started:
+The serial console showed what the new generation removed once it had started: the generation of the declaration
+with the hello line (`bf793b9e...`, section 2.2) and the package that only it named:
 
 ```
-removing /system/generations/0ee21754763906aff2a6e6577c1066f5ee6e7ef126d57ff593dcf082b1c76486 (no line of the declaration in force brings it)
+removing /system/generations/bf793b9e5487734e038642dfef66fda94ff4bd3adbe630cbd57a8664f582573b (no line of the declaration in force brings it)
 removing /system/packages/hello-2.12.3.confpkg (no line of the declaration in force brings it)
 ```
 
 The recipe and the source stay in `/data/confos`: they are your files, and the next time you write the line, the
-program is built from them again. The identity is again `9b9740b9...`, the same as before the line was added: the
+program is built from them again. The identity is again `b80b8804...`, the same as before the line was added: the
 same files are the same declaration, and now it is also the one in force.
 
 ## 2.4 Any build instruction becomes a recipe and a line
@@ -439,7 +449,7 @@ hundreds of programs. ConfOS has neither. Instead, the instruction that comes wi
 
 | the instruction says | in the recipe |
 |---|---|
-| download a file | a `source:` line with the file name and its SHA-256; the file lies beside the recipe |
+| download a file | a `source:` line with the file name and its SHA-256; the file lies beside the recipe (section 8.5 says where else a file is looked for) |
 | apply a patch | the patch as one more `source:` line, and `patch -Np1 -i $SOURCES/NAME.patch` |
 | `./configure`, `make`, `make test` | the same commands; `--prefix=/usr`, and `--sysconfdir=/etc` where the program reads settings |
 | `make install`, as root | `make DESTDIR=$DEST install`, as nobody in particular: the package is made from `$DEST` |
@@ -681,13 +691,13 @@ an address or a route, root included:
 
 ```
 root@workbench:~# ip -br link
-lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP>
-eth0             UP             52:54:00:12:34:56 <BROADCAST,MULTICAST,UP,LOWER_UP>
-sit0@NONE        DOWN           0.0.0.0 <NOARP>
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             UP             52:54:00:12:34:56 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+sit0@NONE        DOWN           0.0.0.0 <NOARP> 
 root@workbench:~# ip -br addr
-lo               UNKNOWN        127.0.0.1/8 ::1/128
-eth0             UP             10.0.2.15/24
-sit0@NONE        DOWN
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eth0             UP             10.0.2.15/24 
+sit0@NONE        DOWN           
 root@workbench:~# ip addr add 10.0.2.99/24 dev eth0; echo "exit $?"
 RTNETLINK answers: Operation not permitted
 exit 2
@@ -977,7 +987,10 @@ tar: wifi/libnl.recipe: time stamp 2026-11-29 08:30:35 is 0.005557633 s in the f
 The checksums that `sha256sum` prints must be those of the recipes: the three sources as above, and the two files
 you wrote, `my-hardware.config` and `wpa_supplicant.config`, as named on the `source:` lines of `linux.recipe` and
 `wpa_supplicant.recipe`. A file you write differently (another list of options for your own chip) has another
-checksum: write that one into the `source:` line.
+checksum: write that one into the `source:` line. The other two `source:` lines of `linux.recipe` are not brought:
+`linux-7.1.8.tar.xz` and the folder `files/linux` (the ConfOS configuration of the kernel) are the source and the
+files of the kernel of the release in force, which the computer keeps in `/system/sources/` and in its tree
+`/system/tree/`, and a source that is not beside the recipe or the declaration is looked for there (section 8.5).
 
 ### A network that gives addresses by DHCP
 
@@ -1023,7 +1036,7 @@ SELECTED 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2; resta
 APPLIED 729e50a2fe87c61cee0242ecee1a1901cdc07febf9de69238bc39007cd3f49f2
 ```
 
-The application built the kernel, libnl and dhcpcd inside the computer (7 minutes 29 seconds from `confos_apply` to its last line with 4 processors). After the
+The application built the kernel, libnl and dhcpcd inside the computer (9 minutes 6 seconds from `confos_apply` to its last line with 4 processors). After the
 restart:
 
 ```
@@ -1031,18 +1044,18 @@ root@workbench:~# grep -E 'CONFIG_MAC80211_HWSIM=|CONFIG_CFG80211=' /boot/config
 CONFIG_CFG80211=y
 CONFIG_MAC80211_HWSIM=y
 root@workbench:~# ip -br link
-lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP>
-eth0             UP             52:54:00:12:34:56 <BROADCAST,MULTICAST,UP,LOWER_UP>
-wlan0            DOWN           02:00:00:00:00:00 <BROADCAST,MULTICAST>
-wlan1            DOWN           02:00:00:00:01:00 <BROADCAST,MULTICAST>
-hwsim0           DOWN           12:00:00:00:00:00 <BROADCAST,MULTICAST>
-sit0@NONE        DOWN           0.0.0.0 <NOARP>
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             UP             52:54:00:12:34:56 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+wlan0            DOWN           02:00:00:00:00:00 <BROADCAST,MULTICAST> 
+wlan1            DOWN           02:00:00:00:01:00 <BROADCAST,MULTICAST> 
+hwsim0           DOWN           12:00:00:00:00:00 <BROADCAST,MULTICAST> 
+sit0@NONE        DOWN           0.0.0.0 <NOARP> 
 root@workbench:~# confos services
 dhcp-eth0 line 178 /usr/sbin/dhcpcd -B -4 eth0
 root@workbench:~# ip -4 -br addr show eth0; ip route
-eth0             UP             10.0.2.15/24
-default via 10.0.2.2 dev eth0 proto dhcp src 10.0.2.15 metric 1002
-10.0.2.0/24 dev eth0 proto dhcp scope link src 10.0.2.15 metric 1002
+eth0             UP             10.0.2.15/24 
+default via 10.0.2.2 dev eth0 proto dhcp src 10.0.2.15 metric 1002 
+10.0.2.0/24 dev eth0 proto dhcp scope link src 10.0.2.15 metric 1002 
 root@workbench:~# ls -l /etc/resolv.conf; cat /etc/resolv.conf
 lrwxrwxrwx 1 root root 27 Jan  1  2026 /etc/resolv.conf -> /run/confos-net/resolv.conf
 # Generated by dhcpcd from eth0.dhcp
@@ -1122,12 +1135,12 @@ wlan0: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:01:00 completed [id=0 id
 root@workbench:~# cat /run/confos-net/wifi-wlan1.log
 Successfully initialized wpa_supplicant
 wlan1: interface state UNINITIALIZED->ENABLED
-wlan1: AP-ENABLED
+wlan1: AP-ENABLED 
 wlan1: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:01:00 completed [id=0 id_str=]
 wlan1: AP-STA-CONNECTED 02:00:00:00:00:00
 wlan1: EAPOL-4WAY-HS-COMPLETED 02:00:00:00:00:00
 root@workbench:~# ip -br addr show wlan0
-wlan0            UP             192.168.77.2/24
+wlan0            UP             192.168.77.2/24 
 root@workbench:~# ls -l /etc/confos/wifi/
 total 1
 -rw------- 1 root root  84 Jan  1  2026 wlan0.conf
@@ -1285,15 +1298,21 @@ SELECTED 098c0f9bd66a45b327c8a4b7e7ab0e9caf18dad9b1188b12c48ff8236b392f5a; resta
 APPLIED 098c0f9bd66a45b327c8a4b7e7ab0e9caf18dad9b1188b12c48ff8236b392f5a
 ```
 
-The serial console of the restart showed:
+The serial console of the restart showed (lines of the kernel left out):
 
 ```
 rc.boot: service broken does not stay up (log: /var/log/confos/broken.log)
 CONFOS SERVICE FAILED broken
-removing /system/generations/9dd3daed88007a0fbcbda857b8ea59cd4940c63387a03aebba212dc555be57f0 (no line of the declaration in force brings it)
-CONFOS READY ddbfb0dd9ac8e035917a7265ba3f698a3ce1ff1b4977b3a180e330623c7c8306
-CONFOS BOOT DONE 0.83
+removing /system/generations/b6e7ce21f18a8c9af394b892fecb81784028864e25f15068db918c5a48d4957f (no line of the declaration in force brings it)
+confos: the system partition holds what the declaration in force brings (1 removed)
+CONFOS READY 098c0f9bd66a45b327c8a4b7e7ab0e9caf18dad9b1188b12c48ff8236b392f5a
+CONFOS BOOT DONE
 ```
+
+The generation removed is that of the declaration in force before (`b6e7ce21...`);
+`CONFOS READY` names the one just applied. On this boot a message of the kernel was printed into the last line
+right after `CONFOS BOOT DONE`, and the release that ends the line (`0.83`) did not appear on the serial console;
+on other boots of the same run the line is whole: `CONFOS BOOT DONE 0.83`.
 
 and on the machine:
 
@@ -1607,6 +1626,7 @@ removing /system/packages/hello-2.12.3.log (no line of the declaration in force 
 confos: the application failed; 3 files it left on /system removed
 confos: package broken 1.0: build failed
 confpkg: broken: build failed, see /system/packages/broken-1.0.log
+
 root@workbench:/data/confos# ls /system/packages | wc -l; confos status
 65
 APPLIED 127c5d5a9dbcbabeafe53c5c715fd85051b2cd06bc2f96a5815dacf0c4631b62
@@ -1726,7 +1746,7 @@ SELECTED 6a25f11c63451893cd64d5ec81b75f263447cf661a79b2de324e71ffc11cdfb4; resta
 APPLIED 6a25f11c63451893cd64d5ec81b75f263447cf661a79b2de324e71ffc11cdfb4
 ```
 
-The application took 44 seconds. After it:
+The application took 47 seconds. After it:
 
 ```
 root@workbench:~# grep VERSION_ID /etc/os-release
@@ -1744,12 +1764,13 @@ root@workbench:~# hostname
 workbench
 ```
 
-Your own lines (here the account, the compiled program, the settings) stay as they were. The serial console printed
-`CONFOS BOOT DONE 0.83.1`, and the new generation removed what the old release had brought and the logs of the
-builds:
+Your own lines (here the account, the compiled program, the settings) stay as they were. The new generation
+removed the generation of the declaration in force before (`127c5d5a...`), what the old release had brought and the
+logs of the builds. The serial console (lines of the kernel left out; one of them was printed into the middle of the
+fourth line, which is shown whole):
 
 ```
-removing /system/generations/a2d885a3ec14f475759261c7ce43799ced32f8da86dcf7d047faa715ec186101 (no line of the declaration in force brings it)
+removing /system/generations/127c5d5a9dbcbabeafe53c5c715fd85051b2cd06bc2f96a5815dacf0c4631b62 (no line of the declaration in force brings it)
 removing /system/packages/base-files-0.83.1.log (no line of the declaration in force brings it)
 removing /system/packages/base-files-0.83.confpkg (no line of the declaration in force brings it)
 removing /system/packages/confos-0.83.1.log (no line of the declaration in force brings it)
@@ -1758,7 +1779,13 @@ removing /system/packages/tzdata-2026c.confpkg (no line of the declaration in fo
 removing /system/packages/tzdata-2026f.log (no line of the declaration in force brings it)
 removing /system/sources/tzdata2026c.tar.gz (no line of the declaration in force brings it)
 removing /system/tree (no line of the declaration in force brings it)
+confos: the system partition holds what the declaration in force brings (9 removed)
+CONFOS READY 6a25f11c63451893cd64d5ec81b75f263447cf661a79b2de324e71ffc11cdfb4
+CONFOS BOOT DONE
 ```
+
+On this boot, too, a message of the kernel cut the last line after `CONFOS BOOT DONE`, so the release (`0.83.1`) is
+not on the serial console; `/etc/os-release` above names it.
 
 The tree of 0.83.1 is now kept on the computer, so a later declaration may write `base 0.83.1` without the folder.
 
@@ -1893,7 +1920,7 @@ SELECTED f264b1690b2950bdbfc3d4084d5e677f6bb1839d98a4eeb46e8fc80f9161860f; resta
 APPLIED f264b1690b2950bdbfc3d4084d5e677f6bb1839d98a4eeb46e8fc80f9161860f
 ```
 
-The application, with the build, took 55 seconds.
+The application, with the build, took 60 seconds.
 
 ### Contents
 
@@ -1987,12 +2014,17 @@ root@workbench:~# ps -eo pid,args | grep [g]etty
 
 What it can do: the kernel draws its text console on the screen, through the frame buffer that the firmware set up
 (`simpledrm`, 1280x800 here); the Intel graphics driver (`i915`) is built in for real computers; and the console
-offers a login on the first terminal. The last lines of that screen, read from the kernel's copy of it:
+offers a login on the first terminal. The last lines of that screen, read from the kernel's copy of it (`fold` fills each line of the screen
+with blanks to 160 characters):
 
 ```
 root@workbench:~# fold -w 160 /dev/vcs1 | grep -v "^ *$" | tail -3
-workbench login: [   34.087853] nano (237) used greatest stack depth: 12616 bytes left
+workbench login: [   34.087853] nano (237) used greatest stack depth: 12616 bytes left                                                                          
 ```
+
+The message of the kernel after `login:` is there only when a process has just used more of its stack than
+any before it (here `nano` of section 7.1); kernel messages go to this screen too. Without such a message the
+screen ends with `workbench login:` alone.
 
 What it cannot do: there is no frame buffer device file (`/dev/fb0`), the graphics device `/dev/dri/card0` is open
 only to root, and there are no graphics libraries and no display server:
@@ -2200,7 +2232,7 @@ A recipe is one text file: a head of `key: value` lines, a line that is exactly 
 |---|---|
 | `name` | the name of the package: lower-case letters, digits and `+ . _ -` |
 | `version` | its version; the package file is `NAME-VERSION.confpkg` |
-| `source` | a file and its SHA-256, one line per file; the file lies beside the recipe (or beside the declaration) |
+| `source` | a file (or a folder) and its SHA-256, one line per file. It is looked for, in this order, beside the recipe, beside the declaration, in `/system/sources/` (the sources of the release in force) and in the tree of the release in force (`/system/tree/`, or the folder of a `base` line, with `recipes/`, `files/` and `tools/`); the first one found is copied and must have the SHA-256 of the line |
 | `needs` | packages that must be installed while the recipe is built, beyond the build set |
 | `option` | `strip=no` (keep the debugging information), `keep-empty-dirs=yes` |
 
