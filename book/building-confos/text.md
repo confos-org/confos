@@ -1,6 +1,6 @@
 ---
 title: Building ConfOS
-date: 29 November 2026
+date: 1 December 2026
 lang: en
 documentclass: report
 ---
@@ -14,8 +14,8 @@ documentclass: report
 ConfOS is the reference implementation of Configuration as Law. Most systems are managed imperatively: you give
 the computer commands one after another, and it becomes the sum of what was done to it. A declarative system is
 managed by a description instead, and the system brings the computer to that description. ConfOS goes one step
-further: its description, the declaration, is the law of the computer. Everything that acts on the computer is
-written in it, everything written acts as its line says, and nothing can be changed around it: the system refuses.
+further: its description, the declaration, is the law of the computer. The definition of Configuration as Law says: “A declarative operating system is an operating system in which the declaration is the law of the computer: what is
+written in it is what is on the computer.”
 The short text *What is ConfOS*, which comes before this book, explains this in full and shows it on three steps;
 read it first if you have not.
 
@@ -23,6 +23,14 @@ This book shows how to build ConfOS yourself, from the source text of every prog
 runs Linux. At its end you have a small system that boots into a terminal, whose every file comes from a package
 that you built, whose every setting comes from a line that you wrote, and which can rebuild all of its own packages.
 No installation image and no ready packages are given to you: the book is the way to get the system.
+
+### Changes of this text
+
+1 December 2026: we replaced the removed wording of the definition in the Foreword with its own
+sentence. In section 11.1 we kept 47 and 16 for the comparison with the packages built in chapter 8 and corrected
+the description of `REBUILD-LAW.tsv`: it compares with the release packages and gives 38 and 25. The earlier text
+named that table beside counts from the other comparison. Editions 0.81–0.83 remain unchanged.
+In What is ConfOS, we now refer to NixOS and GNU Guix System as systems that are called declarative.
 
 ## Who this book is for
 
@@ -10363,8 +10371,8 @@ tree. Every file of a package built by `tester` belongs to account 1000 instead
 of root, and the passport records other packages present at build time (the `built-with` line). With those two set
 aside, 47 packages have identical files, and 16 differ in some files, for causes such as the name of the build folder
 written into debugging information, the time written into a static library, or a configure script that answered a
-question differently inside the new system than inside the bootstrap root. `REBUILD-LAW.tsv` in the ConfOS tree is
-the table of the recorded rebuild.
+question differently inside the new system than inside the bootstrap root. These counts compare with the packages built in chapter 8. `REBUILD-LAW.tsv` compares with the release packages:
+38 rows say “every file identical in content and mode”; 25 others differ.
 
 Nothing of this ran outside the opened folder. Remove the line `open /home/tester/build` and apply, and the folder
 is an ordinary folder of data again: the script and everything it would run are refused like any other saved file.

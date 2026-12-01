@@ -1,6 +1,6 @@
 ---
 title: What is ConfOS
-date: 29 November 2026
+date: 1 December 2026
 lang: en
 ---
 
@@ -15,7 +15,8 @@ description.
 In NixOS and in systems like it, the declaration describes a desired result: how the computer should be. In
 Configuration as Law, and in ConfOS, which is built on it, the configuration is law.
 
-This text explains what that means, shows it on three steps performed on both systems, places the idea next to the
+This text explains what that means, compares three steps on NixOS on 30 November 2026 (CST)
+with corresponding steps on ConfOS on 28 November 2026, places the idea next to the
 way the field already understands declarative configuration, and says what ConfOS is, how you get it and how it was
 checked. Its words are the words of the two books that follow it, *Building ConfOS* and *Living in ConfOS*.
 
@@ -36,16 +37,21 @@ open /home/sam/work
 
 To say that the declaration is the law of the computer is to say three things.
 
-1. **Everything that acts on the computer is written.** Every installed program, and every setting the computer
+1. “**A declarative operating system is an operating system in which the declaration is the law of the computer: what is
+   written in it is what is on the computer.**
+
+   A declaration (also called a configuration) is a text that a person has designated as the description of his or her
+   computer: written in it is what is installed on the computer and how the computer is configured.” Every installed program, and every setting the computer
    obeys (accounts, groups, keys for logging in, services, the network, the rules of the packet filter, the time
    zone), comes from a line of the declaration. What no line names is not there. You learn what is on the computer
    by reading the declaration; you do not have to inspect the computer.
 2. **Everything written acts as its line says.** A line that names a program and its version gives that program,
    built from that source by that recipe. A line that names an account gives that account, with the groups and the
    shell written in it and no others.
-3. **Nothing can be changed around the writing.** A change to what is installed or to how the computer is set up
-   goes through the declaration or does not happen: the system refuses it, or its own tool writes the change into
-   the declaration. This holds for the superuser too. Root may edit the declaration and apply it; the ordinary
+3. **Nothing can be changed around the writing.** “**By default, the system itself does not allow anything to be installed, configured or launched past the
+   declaration.** Otherwise there would be something on the computer about which the declaration says not a
+   word—no longer what is written. As long as nothing is written about it in the declaration, it is not on the
+   computer, and the system itself does not allow it to be done.” This holds for the superuser too. Root may edit the declaration and apply it; the ordinary
    tools do not let even root change the computer past it.
 
 A written line becomes law when it is applied. `confos apply` builds a new root of the system from the lines of the
@@ -72,18 +78,22 @@ declarative operating system, version 5 [1], said in plain words.
 
 # Three steps
 
-The fourth paper of the work on Configuration as Law [2] checked whether two existing declarative systems have
-these properties. For NixOS 26.05 the decisive facts were obtained on a clean installation, on 22 November 2026.
-Three steps decided it:
+The fourth paper of the work on Configuration as Law [2] checked two existing systems that are called declarative. Of the
+three commands below, only `usermod` was tried on NixOS 26.05 on 22 November 2026: after the declaration had been
+applied, it changed the primary group of `user` from `users` to `wheel`, without changing the configuration files.
+The statements about `useradd` and `nix-env` then rested on documentation, not on trials of those commands.
 
-| Step | What happened on NixOS 26.05 |
+On 30 November 2026 (CST; 1 December UTC), we tried all three on a fresh installation of NixOS 26.05. The record
+and raw files are in `records-nixos-1130` at <https://github.com/Yakyman/configuration-as-law>.
+
+| Step | What happened on NixOS 26.05 on 30 November |
 |---|---|
-| `useradd` | It created an account. The account was in force and no line of the declaration named it (the option `users.mutableUsers` is enabled by default). |
-| `usermod` | After the declaration had been applied, it changed the primary group of an account that the declaration names. The declaration stayed as it was, and the difference remained. |
-| `nix-env` | It installed a program into a user's profile, apart from the declaration. The NixOS manual describes this way of installing as the only one open to users without root privileges. |
+| `useradd -m alice` (root) | It exited 0 and created `alice` with a home directory. The configuration files did not change; `alice` appeared there only in a comment. The account remained after `nixos-rebuild switch` and after a reboot. |
+| `usermod -g wheel user` (root) | It exited 0 and changed the primary group from the declared `users` to `wheel`. After `nixos-rebuild switch` the primary group was `users` again, with `wheel` as a supplementary group; it stayed so after a reboot. |
+| `nix-env -iA nixos.hello` (`user`) | It exited 0 and installed `hello-2.12.3` in the user's profile without changing the configuration files. `hello` printed `Hello, world!` before `nixos-rebuild switch`, after it, and after a reboot. |
 
-None of the three is a fault: each is documented behaviour. Together they show what the declaration of NixOS is.
-It says what will be on the computer after it is applied. It does not say everything that is there.
+Together they show what the declaration of NixOS is. It says what will be on the computer
+after it is applied. It does not say everything that is there.
 
 The same three steps were performed on ConfOS 0.81 on 28 November 2026, on a clean installation in a virtual
 machine. Its declaration names the packages of the base system, the account `tester` with a rule for `sudo`, and
@@ -180,11 +190,12 @@ exit 1
 
 The compiler is part of the base, so the program can be compiled; what the compiler produces is the person's own
 file, and it does not run outside an opened folder, neither for `tester`, nor through `sudo`, nor through the loader
-called by hand. The package tool installs nothing past the declaration and says what to do instead. After all three
-steps `confos status` printed the same identity as before them.
+called by hand. The package tool installs nothing past the declaration and says what to do instead. In the root transcript, before `useradd` and after each of the three refused steps,
+`confos status` printed `APPLIED` `4828680fd99e4f1333300d3a0146f5246c5f9208eddaf4910de25313845974aa`.
+The declared edit shown in Step 2 was applied afterwards; after its restart, at the end of the run,
+`confos status` printed `APPLIED` `d5b076103bfbe7f805133961b227328deb0a6001cc1c43e9546819617ce0bab6`.
 
-In all three steps ConfOS refuses. The definition also allows the second answer, a tool of the system that makes
-the change by writing it into the declaration; ConfOS 0.81 does not use it for these steps.
+In all three steps ConfOS refuses.
 
 # Desired state
 
@@ -204,8 +215,15 @@ description does not say. Kubernetes states this openly and counts it as an adva
 working: "Changes made directly to live objects are retained, even if they are not merged back into the
 configuration files" [7].
 
-Configuration as Law asks for more than a desired state. The declaration is a prescription and a complete list at
-once: what it names is on the computer, and what it does not name is neither installed nor set up there. Only then
+Configuration as Law asks for more than a desired state. The definition [1]:
+
+> **The declaration can be trusted.** What it says about the computer is true, and what it is silent about is neither
+>    installed nor configured on it. There is no need to check it by inspecting the computer.
+>
+> **The same declaration on another computer yields exactly the result described in it,** provided the description
+>    is unambiguous. There, too, what is written is present. Differences due to hardware do not count.
+
+Only then
 can a person trust it without looking at the computer, and only then does the same declaration on a second computer
 give the same computer, apart from differences of the hardware.
 
@@ -336,6 +354,13 @@ Breaking
     violation by the person, not a property of the system.
 
 # Changes of this text
+
+1 December 2026: we corrected the NixOS table, which stated `useradd` and `nix-env` as tried on
+22 November although they were tried on 30 November, and recorded what all three commands did on that date.
+The same passage stands in editions 0.81–0.83, which remain unchanged. We replaced the removed wordings of the
+definition with its own sentences and removed a repeated explanation; we also corrected the closing
+`confos status` sentence to distinguish the unchanged identity after the refusals from the new identity after
+the declared edit, as the transcript records. We now refer to NixOS and GNU Guix System as systems that are called declarative.
 
 29 November 2026, after the check of 0.84: "How it was checked" gives the counts of complete run 6 on 0.83 in place
 of those of complete run 5 on 0.81, names the release of search 6 (0.81), gives the result of the check of 0.84

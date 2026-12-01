@@ -11,7 +11,8 @@
 #              NAME-VERSION.tar.xz         an archive of the pages
 #              NAME-VERSION.pdf            the PDF
 # Optional: TEXT/render.yaml, a pandoc defaults file of the text (for example split-level: 2 for one page per
-# section, top-level-division: chapter). Environment: FORMS (default "pages single archive pdf").
+# section, top-level-division: chapter). Environment: FORMS (default "pages single archive pdf");
+# LABELS_FILE optionally supplies an external labels file (default: book/labels-LANG.yaml).
 # Needs pandoc 3.1 or later, xelatex with fontspec, polyglossia and fvextra, the DejaVu fonts, tar and xz.
 # In the PDF every table stays whole on one page (filters/table-whole.lua); a table taller than a page
 # stops the rendering. The archive and the PDF carry the date of the text as their time, so the same source gives the same bytes.
@@ -26,7 +27,8 @@ src=$dir/text.md
 name=$(basename "$dir") base=$(basename "$dir")-$version
 field() { awk -v k="$1" 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} NR>1&&index($0,k": ")==1{print substr($0,length(k)+3); exit}' "$src"; }
 lang=$(field lang); lang=${lang:-en}
-[ -f "$here/labels-$lang.yaml" ] || die "no labels-$lang.yaml for the language $lang"
+labels=${LABELS_FILE:-"$here/labels-$lang.yaml"}
+[ -f "$labels" ] || die "no labels file $labels for the language $lang"
 when=$(field source-date); when=${when:-$(field date)}   # source-date: YYYY-MM-DD when the date is not in English
 [ -n "$when" ] || die "the header of $src has no date"
 export SOURCE_DATE_EPOCH=$(date -u -d "$when" +%s) FORCE_SOURCE_DATE=1 TZ=UTC
@@ -44,7 +46,7 @@ awk -v h="$tmp/head.md" -v o="$tmp/opening.md" -v b="$tmp/body.md" '
   {print > b}' "$src"
 touch "$tmp/opening.md"; cat "$tmp/head.md" "$tmp/body.md" > "$tmp/text.md"
 opening() { pandoc --from markdown -t "$1" "$tmp/opening.md"; }
-opts=(--from markdown --metadata-file "$here/labels-$lang.yaml" -M version="$version" --toc --toc-depth=2)
+opts=(--from markdown --metadata-file "$labels" -M version="$version" --toc --toc-depth=2)
 # The HTML forms keep the tabs of the examples as tabs (a program such as wpa_passphrase prints them); the PDF shows
 # them as spaces, which the text says where it matters.
 html=(--preserve-tabs)
